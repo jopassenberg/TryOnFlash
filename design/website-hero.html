@@ -189,6 +189,9 @@
   .quote figure { margin: 0; background: var(--n-0); padding: var(--space-10, 40px); display: grid; align-content: center; gap: var(--space-6); }
   .quote blockquote { margin: 0; font-size: clamp(24px, 2.4vw, 36px); line-height: 1.12; letter-spacing: -.035em; color: var(--ink); text-wrap: balance; }
   .quote figcaption { font-size: 17px; line-height: 26px; color: rgb(28 27 26 / .7); }
+  .quote.case figure { align-content: end; gap: var(--space-3); }
+  .quote.case h3 { margin: 0; font-weight: 400; font-size: clamp(26px, 2.6vw, 38px); line-height: 1.08; letter-spacing: -.035em; color: var(--ink); text-wrap: balance; }
+  .quote.case p { font-size: 17px; line-height: 26px; letter-spacing: -.01em; color: rgb(28 27 26 / .7); max-width: 420px; }
   .dots { position: relative; z-index: 1; display: flex; gap: 8px; padding: var(--space-8) var(--space-20) 0; }
   .dots button { width: 10px; height: 10px; padding: 0; border: 0; border-radius: var(--r-voll); background: rgb(255 255 255 / .45); cursor: pointer; transition: width .5s cubic-bezier(.3, 1.1, .5, 1), background-color .3s; }
   .dots button[aria-current="true"] { width: 44px; background: var(--n-0); }
@@ -285,16 +288,20 @@
     <div class="foot"><p data-t0="Teste dein Motiv auf deiner Haut und geh mit einem klaren Plan zu deinem Termin." data-t1="Plane jedes Tattoo gemeinsam mit deinen Kunden und starte vorbereitet in die Session.">Teste dein Motiv auf deiner Haut und geh mit einem klaren Plan zu deinem Termin.</p><a class="btn schwarz klein" href="#">Jetzt ausprobieren</a></div>
   </div>
 </section>
-<section class="proof" aria-label="Gebaut mit Artists">
-  <div class="top"><h2>Gebaut mit Artists</h2><div class="arrows"><button class="prev" aria-label="Zurück"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M14 26l1.41-1.41L7.83 17H28v-2H7.83l7.58-7.59L14 6 4 16l10 10z"/></svg></button><button class="next-btn" aria-label="Weiter"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M18 6l-1.43 1.393L24.15 15H4v2h20.15l-7.58 7.573L18 26l10-10L18 6z"/></svg></button></div></div>
+<section class="proof" aria-label="Wofür Leute Stencit nutzen">
+  <div class="top"><h2>Wofür Leute Stencit nutzen</h2><div class="arrows"><button class="prev" aria-label="Zurück"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M14 26l1.41-1.41L7.83 17H28v-2H7.83l7.58-7.59L14 6 4 16l10 10z"/></svg></button><button class="next-btn" aria-label="Weiter"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M18 6l-1.43 1.393L24.15 15H4v2h20.15l-7.58 7.573L18 26l10-10L18 6z"/></svg></button></div></div>
   <div class="band">
     <div class="blobs" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
     <div class="slider"><div class="slides">
-      <article class="quote on"><div class="ph" aria-hidden="true"></div><figure><blockquote>„Endlich muss ich nicht mehr fünfmal das Stencil ausdrucken.“</blockquote><figcaption>Platzhalter · Name, Studio, Stadt</figcaption></figure></article>
-      <article class="quote"><div class="ph" aria-hidden="true"></div><figure><blockquote>„Meine Kunden kommen mit einem klaren Plan zum Termin.“</blockquote><figcaption>Platzhalter · Name, Studio, Stadt</figcaption></figure></article>
-      <article class="quote"><div class="ph" aria-hidden="true"></div><figure><blockquote>„Die Größe stimmt, bevor die Nadel überhaupt läuft.“</blockquote><figcaption>Platzhalter · Name, Studio, Stadt</figcaption></figure></article>
+      <article class="quote case on"><div class="ph" aria-hidden="true"></div><figure><h3>Dein erstes Tattoo</h3><p>Du weißt noch nicht, ob es zu dir passt? Sieh es vorher auf deiner Haut und geh mit einem klaren Plan zum Termin.</p></figure></article>
+      <article class="quote case"><div class="ph" aria-hidden="true"></div><figure><h3>Cover-up</h3><p>Leg das neue Motiv über dein altes Tattoo und sieh, ob es die Stelle wirklich abdeckt, bevor ihr loslegt.</p></figure></article>
+      <article class="quote case"><div class="ph" aria-hidden="true"></div><figure><h3>Stelle und Größe finden</h3><p>Unterarm oder Wade, 8 oder 12 Zentimeter? Probier dieselbe Idee an verschiedenen Stellen und in verschiedenen Größen.</p></figure></article>
+      <article class="quote case"><div class="ph" aria-hidden="true"></div><figure><h3>Partner-Tattoos</h3><p>Ein Motiv, zwei Menschen: Probiert es nacheinander bei euch beiden an und findet die Größe, die bei beiden funktioniert.</p></figure></article>
+      <article class="quote case"><div class="ph" aria-hidden="true"></div><figure><h3>Beratung im Studio</h3><p>Zeig deinen Kunden das Motiv direkt auf ihrer Haut und druck danach das Stencil in Originalgröße.</p></figure></article>
+      <article class="quote case"><div class="ph" aria-hidden="true"></div><figure><h3>Flash-Days</h3><p>Teil deine Flashes per Link. Deine Kunden probieren sie zu Hause an und kommen mit ihrer Wahl ins Studio.</p></figure></article>
+      <article class="quote case"><div class="ph" aria-hidden="true"></div><figure><h3>Einfach mal ausprobieren</h3><p>Wie würde das wilde Motiv aussehen, über das du nachdenkst? Ausprobieren kostet nichts und bleibt nicht.</p></figure></article>
     </div></div>
-    <div class="dots"><button aria-label="Zitat 1" aria-current="true"></button><button aria-label="Zitat 2"></button><button aria-label="Zitat 3"></button></div>
+    <div class="dots"><button aria-label="Beispiel 1" aria-current="true"></button><button aria-label="Beispiel 2"></button><button aria-label="Beispiel 3"></button><button aria-label="Beispiel 4"></button><button aria-label="Beispiel 5"></button><button aria-label="Beispiel 6"></button><button aria-label="Beispiel 7"></button></div>
   </div>
 </section>
 <section class="faq" aria-label="Häufige Fragen">
