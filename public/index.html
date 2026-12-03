@@ -564,24 +564,20 @@
   .cutbox > .sw.cut-bg { margin: 0 var(--s1); }
   /* Schnellansicht: nur Ergebnis + Anpassen/Übernehmen; Werkzeuge erst nach „Anpassen“ */
   .adjs { display: grid; gap: 6px; padding: 0 var(--s1); } /* immer untereinander */
-  .adj { --p: 50%; --z: 50%; display: grid; grid-template-columns: 76px 1fr 54px; grid-template-areas: "l s v"; align-items: center; gap: 10px; min-height: 52px; padding: 4px 8px 4px 16px; border-radius: 22px; background: var(--fill); font-size: 14px; touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: ew-resize; }
-  .adj.on { background: oklch(19% .003 75 / .1); }
-  .adj > span { grid-area: l; } .adj-v { grid-area: v; justify-self: end; } .adj input { grid-area: s; }
-  .adj-v { white-space: nowrap; padding: 4px 6px; border-radius: 10px; color: var(--text-2); font-variant-numeric: tabular-nums; font-size: 13px; } .adj-v:hover { background: var(--fill); }
-  .adj input { width: 100%; height: 36px; margin: 0; -webkit-appearance: none; appearance: none; background: none; cursor: ew-resize; touch-action: pan-y; pointer-events: none; }
-  /* Spur: feine Maßstriche alle 10 %, ein kräftiger am Normalwert, der veränderte Bereich leicht gefüllt */
-  .adj input::-webkit-slider-runnable-track { height: 30px; border-radius: 8px;
-    background: linear-gradient(90deg, transparent calc(var(--z) - 1px), var(--n-900) calc(var(--z) - 1px) calc(var(--z) + 1px), transparent calc(var(--z) + 1px)) 0 50% / 100% 16px no-repeat,
-      repeating-linear-gradient(90deg, oklch(19% .003 75 / .22) 0 1px, transparent 1px calc(10% - .1px)) 0 50% / calc(100% + 1px) 8px no-repeat,
-      linear-gradient(90deg, transparent min(var(--z), var(--p)), oklch(19% .003 75 / .1) min(var(--z), var(--p)) max(var(--z), var(--p)), transparent max(var(--z), var(--p))) 0 50% / 100% 30px no-repeat; }
-  .adj input::-moz-range-track { height: 30px; border-radius: 8px;
-    background: linear-gradient(90deg, transparent calc(var(--z) - 1px), var(--n-900) calc(var(--z) - 1px) calc(var(--z) + 1px), transparent calc(var(--z) + 1px)) 0 50% / 100% 16px no-repeat,
-      repeating-linear-gradient(90deg, oklch(19% .003 75 / .22) 0 1px, transparent 1px calc(10% - .1px)) 0 50% / calc(100% + 1px) 8px no-repeat,
-      linear-gradient(90deg, transparent min(var(--z), var(--p)), oklch(19% .003 75 / .1) min(var(--z), var(--p)) max(var(--z), var(--p)), transparent max(var(--z), var(--p))) 0 50% / 100% 30px no-repeat; }
-  /* Zeiger: schmaler roter Strich mit weißem Rand, wie eine Markierung auf dem Lineal */
-  .adj input::-webkit-slider-thumb { -webkit-appearance: none; width: 10px; height: 34px; border-radius: 5px; background: var(--accent); box-shadow: 0 0 0 2px #fff, 0 2px 6px oklch(0% 0 0 / .2); }
-  .adj input::-moz-range-thumb { width: 10px; height: 34px; border: 0; border-radius: 5px; background: var(--accent); box-shadow: 0 0 0 2px #fff, 0 2px 6px oklch(0% 0 0 / .2); }
-  .adj input:focus-visible { outline: none; } .adj input:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--accent); }
+  /* Regler-Zeile (Vorlage: Werkzeug-Panels): die ganze Zeile ist der Regler. Links füllt sich die Fläche bis zum Wert,
+     am Ende ein schmaler dunkler Griff, dahinter feine Punkte als Skala, rechts der Wert. Ziehen irgendwo in der Zeile.
+     Position: --pf (0 … 1) zwischen Beschriftung (links, 112 px) und Wert (rechts, 64 px). */
+  .adj { --pf: .5; --x: calc(112px + (100% - 176px) * var(--pf)); position: relative; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    min-height: 52px; padding: 0 8px 0 18px; border-radius: 18px; font-size: 14px; touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: ew-resize; overflow: hidden; isolation: isolate;
+    background: radial-gradient(circle, oklch(19% .003 75 / .3) 1.4px, transparent 1.9px) 112px 50% / 26px 100% repeat-x, #f2f1ef; }
+  .adj::before { content: ""; position: absolute; z-index: -1; inset: 0 auto 0 0; width: var(--x); background: #e3e1de; border-radius: 18px; transition: background-color .2s; }
+  .adj::after { content: ""; position: absolute; top: 50%; left: calc(var(--x) - 14px); width: 3px; height: 22px; margin-top: -11px; border-radius: 2px;
+    background: oklch(19% .003 75 / .45); transition: background-color .2s, height .2s, margin-top .2s; }
+  .adj.on::before { background: #d9d7d3; } .adj.on::after { background: var(--ink); height: 28px; margin-top: -14px; }
+  .adj > span { color: var(--text-2); } .adj.on > span { color: var(--ink); }
+  .adj-v { position: relative; white-space: nowrap; min-width: 48px; text-align: right; padding: 4px 6px; border-radius: 10px; background: #f2f1ef; color: var(--ink); font-variant-numeric: tabular-nums; font-size: 15px; }
+  .adj-v:hover { background: #e9e8e5; }
+  .adj input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none; }
   .cut.quick .panel:has(#cutTools) .group:first-child, .cut.quick .cuttools, .cut.quick .cutstage .status { display: none; }
   .looks button { display: grid; justify-items: center; gap: 6px; padding: 6px 6px 8px; border-radius: 20px; font-size: 13px; color: var(--text-2); background: var(--fill); transition: background-color .2s, color .2s, transform .3s var(--spring); }
   .looks button:active { transform: scale(.96); }
@@ -704,7 +700,7 @@
     .cutbox .panel .group:first-child { flex-wrap: wrap; }
     .cutbox .seg { flex: 1 1 100%; width: auto; min-width: 0; } .cut-undo { flex: none; }
     .cutbox > .panel .group:first-child { flex-wrap: wrap; row-gap: var(--s2); width: 100%; }
-    .cutbox .seg.pmode { flex: 1 1 auto; } .cutbox .sizes { flex: none; }
+    .cutbox .sw.pmode { flex: 1 1 auto; } .cutbox .adj.brush { flex: 1 1 100%; width: auto; }
     .cutbox .seg button { flex: 1; justify-content: center; padding: 0 var(--s2); white-space: nowrap; font-size: 13px; }
     .cutbox .panel .group.end { flex-wrap: wrap; }
     .cutbox .panel .group.end > .sw { flex: 1 1 100%; }
@@ -714,6 +710,12 @@
   /* Flash-Sheet: Knopf in der Zusammenfassung, Dialog mit Papiervorschau, Druckseiten in echten Millimetern */
   .sum-print { width: 100%; height: 44px; border-radius: 22px; display: flex; align-items: center; justify-content: center; gap: 8px; background: oklch(100% 0 0 / .1); color: #fff; font-size: 14px; }
   .sum-print .ic { width: 18px; height: 18px; }
+  .psz { flex-wrap: nowrap; }
+  .psz-in { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 12px; font-variant-numeric: tabular-nums; }
+  .psz-in input { width: 4.2em; min-width: 0; border: 0; background: none; color: #fff; font: inherit; font-size: 15px; text-align: center; padding: 6px 0; border-radius: 8px; }
+  .psz-in input:focus { outline: none; background: oklch(100% 0 0 / .1); }
+  .psz-in span { color: oklch(100% 0 0 / .55); }
+  .ps-reset { align-self: start; padding: 4px 2px; font-size: 13px; color: oklch(100% 0 0 / .6); text-decoration: underline; text-underline-offset: 3px; }
   .ps-prev { display: grid; justify-items: center; align-content: start; gap: 10px; height: min(42vh, 340px); overflow: auto; padding: 14px; border-radius: 20px; background: oklch(100% 0 0 / .05); scrollbar-width: none; }
   .ps-prev::-webkit-scrollbar { display: none; }
   .ps-prev .pw { position: relative; flex: none; border-radius: 4px; overflow: hidden; }
@@ -931,6 +933,7 @@
   .info .card-go .ic { width: 18px; height: 18px; }
   .isl-size { cursor: pointer; }
   .cut-note { flex: 1 0 100%; order: 0; margin: 0; padding: 0 var(--s2); font-size: 13px; line-height: 1.45; color: var(--text-2); } .cut-note b { font-weight: 400; color: var(--ink); margin-right: 4px; } .cut-note em { font-style: normal; color: var(--ink); }
+  .adj.brush { width: 260px; min-height: 44px; } .sw.pmode { padding: 6px 6px 6px 14px; } .sw.pmode small { font-size: 11px; }
   .sizes { display: inline-flex; gap: 4px; padding: 4px; height: var(--h); border-radius: var(--r-full); background: var(--fill); }
   .sizes button { width: 36px; height: 100%; border-radius: var(--r-full); display: grid; place-items: center; color: var(--text-2); }
   .sizes button i { display: block; width: var(--d); height: var(--d); border-radius: 50%; background: currentColor; }
@@ -1093,8 +1096,8 @@
             <button data-tool="paint" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-paint-brush"/></svg>Zurückholen</button>
           </div>
           <button class="btn soft icon cut-undo" id="cutUndo2" title="Rückgängig" aria-label="Rückgängig" disabled><svg class="ic" aria-hidden="true"><use href="#i-undo"/></svg></button>
-          <div class="seg pmode" id="cutProtect" role="group" aria-label="Was wird entfernt" hidden><button data-p="1" aria-pressed="true">Nur Hintergrund</button><button data-p="0" aria-pressed="false">Alles</button></div>
-          <div class="sizes" id="cutSizeWrap" role="group" aria-label="Pinselgröße" hidden><button data-size="8" aria-label="Klein"><i style="--d:6px"></i></button><button data-size="28" aria-label="Mittel" aria-pressed="true"><i style="--d:11px"></i></button><button data-size="55" aria-label="Groß"><i style="--d:17px"></i></button><button data-size="95" aria-label="Sehr groß"><i style="--d:24px"></i></button></div>
+          <div class="adj brush" id="cutSizeWrap" data-min="3" data-max="100" data-def="28" hidden><span>Pinsel</span><button class="adj-v" tabindex="-1">28</button><input type="range" min="3" max="100" value="28" aria-label="Pinselgröße"></div>
+          <button class="sw pmode" id="cutProtect" role="switch" aria-checked="true" hidden><span class="t">Nur Hintergrund<small>Linien und Farbe bleiben stehen</small></span><span class="track"></span></button>
         </div>
         <p class="cut-note" id="cutNote"></p>
         <div class="group end">
@@ -2249,7 +2252,7 @@ const CUT = { img: null, ink: null, mask: null, hasMask: false, comp: null, dirt
 const HINT = { lasso: "Lasso: ums Motiv fahren", erase: "Entfernen: rot = wird entfernt", paint: "Zurückholen: über Rotes malen" };
 const TOOL_NOTE = {
   lasso: "<b>Lasso</b> Mit dem Finger einmal ums Motiv fahren. Alles innerhalb bleibt, der Rest wird ausgeblendet.",
-  erase: "<b>Entfernen</b> Über alles wischen, was nicht zum Motiv gehört. Entferntes wird rot. Bei <b>Nur Hintergrund</b> bleiben Linien und Farbe stehen, auch wenn du drüberwischst, nur Papier und Hintergrund gehen weg. Bei <b>Alles</b> wird alles unter dem Pinsel entfernt.",
+  erase: "<b>Entfernen</b> Über alles wischen, was nicht zum Motiv gehört. Entferntes wird rot. Mit <b>Nur Hintergrund</b> bleiben Linien und Farbe stehen, auch wenn du drüberwischst, nur Papier und Hintergrund gehen weg. Ausgeschaltet wird alles unter dem Pinsel entfernt.",
   paint: "<b>Zurückholen</b> Über rote Stellen malen, die doch zum Motiv gehören. Sie werden wieder normal." };
 const canvasOf = (w, h) => Object.assign(document.createElement("canvas"), { width: w, height: h });
 function loadMotif(file) {
@@ -2285,17 +2288,25 @@ const trace = (g, P, dx = 0, dy = 0) => { g.moveTo(P[0].x - dx, P[0].y - dy); fo
 function setTool(t) {
   CUT.tool = t; document.querySelectorAll("#cutTools button").forEach(b => b.setAttribute("aria-pressed", b.dataset.tool === t));
   $("#cutSizeWrap").hidden = t === "lasso"; $("#cutProtect").hidden = t !== "erase"; $("#cutHint").textContent = HINT[t];
-  $("#cutNote").innerHTML = TOOL_NOTE[t] + (t === "lasso" ? "" : " Pinselgröße über die Punkte, zoomen mit zwei Fingern.");
+  $("#cutNote").innerHTML = TOOL_NOTE[t] + (t === "lasso" ? "" : " Pinselgröße über den Regler, zoomen mit zwei Fingern.");
   cutC.style.cursor = t === "lasso" ? "crosshair" : "none";
 }
-// Was „Entfernen“ wegnimmt: „Nur Hintergrund“ (Linien und Farbe bleiben stehen, nur Papier/Hintergrund geht weg) oder „Alles“
-function setProtect(on) { CUT.protectOn = on; document.querySelectorAll("#cutProtect button").forEach(b => b.setAttribute("aria-pressed", (b.dataset.p === "1") === on));
+// Was „Entfernen“ wegnimmt: an = nur Hintergrund (Linien und Farbe bleiben stehen), aus = alles unter dem Pinsel
+function setProtect(on) { CUT.protectOn = on; $("#cutProtect").setAttribute("aria-checked", on);
   $("#cutHint").textContent = on ? "Nur Hintergrund: Linien bleiben stehen" : "Alles unter dem Pinsel wird entfernt"; }
-document.querySelectorAll("#cutProtect button").forEach(b => b.onclick = () => setProtect(b.dataset.p === "1"));
+$("#cutProtect").onclick = () => setProtect(!CUT.protectOn);
 document.querySelectorAll("#cutTools button").forEach(b => b.onclick = () => setTool(b.dataset.tool));
-// Pinselgröße: vier feste Stufen zum Antippen (zuverlässiger als ein Regler auf dem Handy); der Kreis erscheint kurz in der Mitte
-document.querySelectorAll("#cutSizeWrap button").forEach(b => b.onclick = () => { CUT.size = +b.dataset.size; CUT.sizeAt = performance.now();
-  document.querySelectorAll("#cutSizeWrap button").forEach(x => x.setAttribute("aria-pressed", x === b)); });
+// Pinselgröße als Regler-Zeile (wie die Tinten-Regler): waagerecht ziehen, Kreis erscheint dabei in der Bildmitte
+{
+  const l = $("#cutSizeWrap"), inp = l.querySelector("input"), mn = 3, mx = 100;
+  const put = v => { CUT.size = Math.round(clamp(v, mn, mx)); inp.value = CUT.size; l.style.setProperty("--pf", (CUT.size - mn) / (mx - mn)); l.querySelector(".adj-v").textContent = CUT.size; CUT.sizeAt = performance.now(); };
+  put(CUT.size); inp.oninput = () => put(+inp.value);
+  let drag = null;
+  l.addEventListener("pointerdown", e => { drag = { x: e.clientX, v: CUT.size, w: Math.max(220, l.getBoundingClientRect().width - 176), moved: false }; l.setPointerCapture(e.pointerId); l.classList.add("on"); });
+  l.addEventListener("pointermove", e => { if (!drag) return; const dx = e.clientX - drag.x; if (Math.abs(dx) > 3) drag.moved = true; if (drag.moved) put(drag.v + dx / drag.w * (mx - mn)); });
+  const end = e => { if (!drag) return; const r = l.getBoundingClientRect(); if (!drag.moved && e.type === "pointerup") put(mn + clamp((e.clientX - r.left - 112) / Math.max(80, r.width - 176), 0, 1) * (mx - mn)); drag = null; l.classList.remove("on"); };
+  l.addEventListener("pointerup", end); l.addEventListener("pointercancel", end);
+}
 // Pinselgröße bleibt auf dem Bildschirm gleich, egal wie weit man hineinzoomt (Regler 3–100 → ca. 10–100 px)
 const brushPx = () => (8 + CUT.size * .92) / (CUT.fit * CUT.zoom);
 // "Linien schützen": beim Entfernen bleiben Linien und Farbe stehen, nur Papier/Hintergrund geht weg.
@@ -2377,7 +2388,7 @@ function setStyle(s) { CUT.adj = typeof s === "string" ? parseStyle(s) : { ...s 
 function syncAdj() {
   document.querySelectorAll("#cutAdj .adj").forEach(l => { const k = l.dataset.k, v = CUT.adj[k] ?? +l.dataset.def, mn = +l.dataset.min, mx = +l.dataset.max;
     const pos = x => (x - mn) / (mx - mn) * 100;
-    l.querySelector("input").value = v; l.style.setProperty("--p", pos(v) + "%"); l.style.setProperty("--z", pos(+l.dataset.def) + "%");
+    l.querySelector("input").value = v; l.style.setProperty("--pf", pos(v) / 100);
     l.querySelector(".adj-v").textContent = k === "thresh" ? (v ? v + " %" : "Aus") : k === "gamma" ? gammaOf(v).toFixed(2).replace(".", getLang() === "en" ? "." : ",") : k === "contrast" || k === "bright" ? (v > 0 ? "+" : "") + v : v + " %"; });
 }
 const setAdj = (k, v) => { CUT.adj = { ...CUT.adj, [k]: v }; CUT.style = adjKey(CUT.adj); CUT.dirty = true; syncAdj(); };
@@ -2387,9 +2398,9 @@ document.querySelectorAll("#cutAdj .adj").forEach(l => {
   inp.oninput = () => put(+inp.value); // Tastatur
   // Touch/Maus: irgendwo in der Zeile waagerecht ziehen verschiebt den Wert (relativ, wie in Foto-Apps); senkrecht scrollt die Seite
   let drag = null;
-  l.addEventListener("pointerdown", e => { if (e.target.closest(".adj-v")) return; drag = { x: e.clientX, v: +inp.value, w: inp.getBoundingClientRect().width, moved: false }; l.setPointerCapture(e.pointerId); l.classList.add("on"); });
+  l.addEventListener("pointerdown", e => { if (e.target.closest(".adj-v")) return; drag = { x: e.clientX, v: +inp.value, w: Math.max(220, inp.getBoundingClientRect().width - 176), moved: false }; l.setPointerCapture(e.pointerId); l.classList.add("on"); });
   l.addEventListener("pointermove", e => { if (!drag) return; const dx = e.clientX - drag.x; if (Math.abs(dx) > 3) drag.moved = true; if (drag.moved) put(drag.v + dx / drag.w * (+l.dataset.max - +l.dataset.min)); });
-  const end = e => { if (!drag) return; const r = inp.getBoundingClientRect(); if (!drag.moved && e.type === "pointerup" && e.clientX >= r.left && e.clientX <= r.right) { put(+l.dataset.min + (e.clientX - r.left) / r.width * (+l.dataset.max - +l.dataset.min)); } drag = null; l.classList.remove("on"); };
+  const end = e => { if (!drag) return; const r = inp.getBoundingClientRect(); if (!drag.moved && e.type === "pointerup" && e.clientX >= r.left && e.clientX <= r.right) { put(+l.dataset.min + clamp((e.clientX - r.left - 112) / Math.max(80, r.width - 176), 0, 1) * (+l.dataset.max - +l.dataset.min)); } drag = null; l.classList.remove("on"); };
   l.addEventListener("pointerup", end); l.addEventListener("pointercancel", end);
   l.querySelector(".adj-v").onclick = () => setAdj(l.dataset.k, +l.dataset.def);
 });
@@ -3913,9 +3924,46 @@ function sheet(html) {
 }
 $("#flShare").onclick = () => shareSheet();
 // Profil des Artists (nur auf diesem Gerät): Name + kleines Profilbild, geht verschlüsselt mit jedem Link mit
+// Name und Profilbild gehören zum Konto: angemeldet unter einem eigenen Schlüssel je Konto (und in der Datenbank,
+// damit sie auf allen Geräten da sind), ohne Konto lokal auf dem Gerät. Beim Anmelden wird ein lokales Profil einmal
+// ins Konto übernommen, falls das Konto noch keins hat; danach ist das lokale weg, abgemeldet bleibt nichts stehen.
 const PROFILE_KEY = "stencit-profile";
-const getProfile = () => { try { return JSON.parse(localStorage.getItem(PROFILE_KEY)) || {}; } catch { return {}; } };
-const setProfile = p => { try { localStorage.setItem(PROFILE_KEY, JSON.stringify(p)); } catch {} renderAvatar(); };
+const curUid = () => { try { return ACC.user?.id || null; } catch { return null; } }; // ACC ist weiter unten definiert
+const profKey = (uid = curUid()) => uid ? `${PROFILE_KEY}:${uid}` : PROFILE_KEY;
+const readProf = k => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } };
+const getProfile = () => readProf(profKey());
+const setProfile = p => { try { localStorage.setItem(profKey(), JSON.stringify(p)); } catch {} renderAvatar(); if (curUid()) profilePush(p); };
+let profPushT = 0;
+function profilePush(p) { // kurz gesammelt, dann Name in die Tabelle und Bild in den privaten Speicher
+  clearTimeout(profPushT); profPushT = setTimeout(async () => {
+    const c = await sb(), uid = curUid(); if (!c || !uid) return;
+    try {
+      const upd = { name: String(p.name || "").slice(0, 100) }, path = `${uid}/avatar.jpg`;
+      if (p.avatar !== p.pushedAvatar) {
+        if (p.avatar) { const blob = await (await fetch(p.avatar)).blob(); const { error } = await c.storage.from("avatars").upload(path, blob, { upsert: true, contentType: "image/jpeg" }); if (error) throw error; upd.avatar_path = path; }
+        else { await c.storage.from("avatars").remove([path]).catch(() => {}); upd.avatar_path = null; }
+      }
+      const { error } = await c.from("profiles").update(upd).eq("id", uid); if (error) throw error;
+      try { localStorage.setItem(profKey(uid), JSON.stringify({ ...readProf(profKey(uid)), pushedAvatar: p.avatar || null })); } catch {}
+    } catch (e) { console.warn("profile push", e); }
+  }, 600);
+}
+const blobToDataURL = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(b); });
+async function profileSync(u) { // nach dem Anmelden: Konto-Profil laden, ggf. lokales/Google-Profil übernehmen
+  const c = await sb(); if (!c || !u) return;
+  const key = profKey(u.id), guest = readProf(PROFILE_KEY), prof = ACC.profile || {};
+  let name = prof.name || "", avatar = null;
+  if (prof.avatar_path) { try { const { data } = await c.storage.from("avatars").download(prof.avatar_path); if (data) avatar = await blobToDataURL(data); } catch (e) { console.warn("avatar", e); } }
+  const empty = !name && !avatar;
+  if (empty && (guest.name || guest.avatar)) { name = guest.name || ""; avatar = guest.avatar || null; }
+  else if (!name) name = u.user_metadata?.full_name || u.user_metadata?.name || "";
+  if (!avatar && u.user_metadata?.avatar_url) { // Google-Bild einmal übernehmen (klein, als eigenes Bild gespeichert)
+    try { const r = await fetch(u.user_metadata.avatar_url); if (r.ok) avatar = await avatarFrom(new File([await r.blob()], "a.jpg")); } catch {}
+  }
+  try { localStorage.setItem(key, JSON.stringify({ name, avatar, pushedAvatar: prof.avatar_path ? avatar : null })); localStorage.removeItem(PROFILE_KEY); } catch {}
+  if (empty || (avatar && !prof.avatar_path) || name !== (prof.name || "")) profilePush({ name, avatar, pushedAvatar: prof.avatar_path ? avatar : null });
+  renderAvatar(); if (PN.open) renderPanel();
+}
 // Profil-Knopf oben: eigenes Profilbild, sonst Anfangsbuchstabe des Artist-Namens, sonst Personen-Symbol
 function renderRing() { // Anteil noch freier Credits: Unlimited/Tokens = voll, sonst freie Motive des Monats
   const r = $("#acctRing"); if (!r) return;
@@ -4350,8 +4398,9 @@ function printSheet(src = studioSrc()) {
     <h3>Flash-Sheet</h3>
     <div class="stack"><span class="dim">Papier</span><div class="row">${PAPERS.map(p => `<button class="opt" data-paper="${p[0]}">${p[0]}</button>`).join("")}</div>
       <div class="row"><button class="opt" data-land="0">Hochformat</button><button class="opt" data-land="1">Querformat</button></div></div>
-    ${SRC.free ? `<div class="stack"><span class="dim">Größe der längsten Seite</span><div class="row"><button class="opt" id="psMinus" aria-label="Kleiner">−</button>
-      <span class="opt" id="psSize" style="display:grid;place-items:center;min-width:96px"></span><button class="opt" id="psPlus" aria-label="Größer">+</button></div></div>` : ""}
+    <div class="stack"><span class="dim">Größe des Motivs, ohne Rand</span><div class="row psz"><button class="opt" id="psMinus" aria-label="Kleiner">−</button>
+      <label class="opt psz-in"><input id="psW" inputmode="decimal" aria-label="Breite"><span>×</span><input id="psH" inputmode="decimal" aria-label="Höhe"><span id="psU"></span></label>
+      <button class="opt" id="psPlus" aria-label="Größer">+</button></div><button class="ps-reset" id="psReset" hidden></button></div>
     <div class="stack"><span class="dim">Größen</span><div class="row">${[-2, -1, 0, 1, 2].map(d => `<button class="opt" data-step="${d}">${d ? (d > 0 ? "+" : "−") + len(Math.abs(d) * STEP()) : "Gewählt"}</button>`).join("")}</div></div>
     ${sw("psTags", "Größe beschriften", "Tag mit Breite × Höhe unter jedem Stencil")}
     ${sw("psMirror", "Gespiegelt", "Für Thermo-Stencil und Umdruckpapier")}
@@ -4380,11 +4429,27 @@ function printSheet(src = studioSrc()) {
   box.querySelectorAll("[data-land]").forEach(b => b.onclick = () => { PS.land = b.dataset.land === "1"; update(); });
   box.querySelectorAll("[data-step]").forEach(b => b.onclick = () => { const d = +b.dataset.step; PS.steps.has(d) ? PS.steps.size > 1 && PS.steps.delete(d) : PS.steps.add(d); update(); });
   $("#psTags").onclick = () => { PS.tags = !PS.tags; update(); };
-  if (SRC.free) { // Größe für Flashes aus der Sammlung: längste Seite in halben Zentimetern
-    const setLong = l => { l = clamp(Math.round(l / QUANT()) * QUANT(), 1, 40); SRC.w = SRC.ar >= 1 ? l : l * SRC.ar; SRC.h = SRC.ar >= 1 ? l / SRC.ar : l; $("#psSize").textContent = len(l, 2); };
-    setLong(Math.max(SRC.w, SRC.h));
-    $("#psMinus").onclick = () => { setLong(Math.max(SRC.w, SRC.h) - QUANT()); update(); };
-    $("#psPlus").onclick = () => { setLong(Math.max(SRC.w, SRC.h) + QUANT()); update(); };
+  // Größe frei einstellen (Studio-Motiv und Flashes): Breite und Höhe in mm (bzw. inch), gekoppelt übers Seitenverhältnis,
+  // ± 1 mm auf der längsten Seite, gedrückt halten = schneller. Gemessen wird das Motiv selbst (ohne Sticker-Rand).
+  {
+    SRC.ar ||= SRC.w / SRC.h; const base = SRC.base ||= { w: SRC.w, h: SRC.h };
+    const IN = unit() === "in", toD = cm => IN ? cm / 2.54 : cm * 10, fromD = v => IN ? v * 2.54 : v / 10, stepD = IN ? .05 : 1, dec = IN ? 2 : 0;
+    const num = v => v.toLocaleString(getLang() === "en" ? "en-US" : "de-DE", { maximumFractionDigits: dec, minimumFractionDigits: dec, useGrouping: false });
+    const setW = cm => { SRC.w = clamp(cm, .5, 40); SRC.h = SRC.w / SRC.ar; }, setH = cm => { SRC.h = clamp(cm, .5, 40); SRC.w = SRC.h * SRC.ar; };
+    const show = () => { $("#psW").value = num(toD(SRC.w)); $("#psH").value = num(toD(SRC.h)); $("#psU").textContent = IN ? "in" : "mm";
+      const changed = Math.abs(SRC.w - base.w) > .004; $("#psReset").hidden = !changed;
+      $("#psReset").textContent = `${SRC.free ? "Zurück auf" : "Zurück auf Größe vom Arm:"} ${dims(base.w, base.h)}`; };
+    const stepLong = dir => { const long = SRC.w >= SRC.h, cur = toD(long ? SRC.w : SRC.h), v = fromD((Math.round(cur / stepD) + dir) * stepD); long ? setW(v) : setH(v); show(); update(); };
+    const parse = el => { const v = parseFloat(String(el.value).replace(",", ".")); return isFinite(v) && v > 0 ? fromD(v) : null; };
+    $("#psW").onchange = () => { const v = parse($("#psW")); if (v) setW(v); show(); update(); };
+    $("#psH").onchange = () => { const v = parse($("#psH")); if (v) setH(v); show(); update(); };
+    [$("#psW"), $("#psH")].forEach(el => { el.onkeydown = e => { if (e.key === "Enter") el.blur(); }; el.onfocus = () => el.select(); });
+    const hold = (btn, dir) => { let t = null; const stop = () => { clearTimeout(t); t = null; };
+      btn.onpointerdown = e => { e.preventDefault(); stepLong(dir); let n = 0; const rep = () => { stepLong(dir); n++; t = setTimeout(rep, n > 10 ? 40 : 90); }; t = setTimeout(rep, 380); };
+      btn.onpointerup = btn.onpointerleave = btn.onpointercancel = stop; btn.onclick = e => { if (e.detail === 0) stepLong(dir); }; }; // Tastatur: Enter/Leertaste
+    hold($("#psMinus"), -1); hold($("#psPlus"), 1);
+    $("#psReset").onclick = () => { SRC.w = base.w; SRC.h = base.h; show(); update(); };
+    show();
   }
   $("#psMirror").onclick = () => { PS.mirror = !PS.mirror; update(); };
   $("#psGo").onclick = () => {
@@ -4502,7 +4567,7 @@ async function acctInit() {
 }
 async function setUser(u) {
   const was = ACC.user?.id; ACC.user = u;
-  if (u && u.id !== was) { await refreshQuota(); pendingWaitlist(); }
+  if (u && u.id !== was) { await refreshQuota(); pendingWaitlist(); profileSync(u).catch(e => console.warn("profile sync", e)); }
   if (!u) { ACC.profile = null; ACC.freeLeft = null; ACC.tokens = 0; }
   const b = $("#acctBtn"); b.dataset.in = !!u; b.setAttribute("aria-label", u ? "Dein Konto" : "Anmelden"); renderAvatar();
   if (PN.open) renderPanel(); // Panel zeigt sofort den neuen Stand (angemeldet/abgemeldet)
@@ -4821,7 +4886,7 @@ if (location.hash === "#warteliste") { history.replaceState(null, "", location.p
 // Alles, was Stencit auf diesem Gerät abgelegt hat; Sprache, Maßeinheit, Anmeldung und das Gratis-Motiv-Zählwerk bleiben
 async function wipeLocal() {
   for (const st of ["flashes", "links", "handoff"]) await idb(st, "readwrite", s => s.clear()).catch(() => {});
-  try { [PROFILE_KEY, CAM_OK, "stencit-seeded"].forEach(k => localStorage.removeItem(k)); } catch {}
+  try { [PROFILE_KEY, profKey(), CAM_OK, "stencit-seeded"].forEach(k => localStorage.removeItem(k)); } catch {}
   try { if (self.caches) for (const k of await caches.keys()) await caches.delete(k); } catch {}
 }
 // Konto löschen: erst prüfen, ob die Datenbank-Funktion da ist, dann eigene Dateien im Speicher entfernen
