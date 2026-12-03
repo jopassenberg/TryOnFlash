@@ -238,6 +238,31 @@
     .acc button { font-size: 18px; line-height: 24px; padding: var(--space-5, 20px) 0; }
     .acc .panel-a p { padding-right: 0; }
   }
+  /* ===== Section 5: Preise (Switch wie bei den Funktionen) ===== */
+  .price { background: var(--n-0); padding: var(--space-30) var(--space-20); text-align: center; }
+  .price .head { display: grid; justify-items: center; gap: var(--space-6); }
+  .price h2 { font-size: clamp(30px, 3.7vw, 54px); line-height: 1.04; letter-spacing: -.045em; color: var(--ink); }
+  .price .head p { max-width: 520px; font-size: 17px; line-height: 26px; letter-spacing: -.01em; color: rgb(28 27 26 / .7); }
+  .plans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); max-width: 1080px; margin: var(--space-12) auto 0; text-align: left; }
+  .plans.one { grid-template-columns: minmax(0, 520px); justify-content: center; } .plans[hidden] { display: none; }
+  .plans:not([hidden]) { animation: panelIn .6s cubic-bezier(.2, .8, .2, 1); }
+  .plan { display: grid; align-content: start; gap: var(--space-6); padding: var(--space-8); background: var(--n-100); border-radius: 0 0 var(--r-s) var(--r-s); }
+  .plan.dark { background: var(--black); color: var(--n-0); }
+  .plan h3 { margin: 0; font-weight: 400; font-size: 20px; line-height: 26px; letter-spacing: -.02em; }
+  .plan .amt { font-size: clamp(36px, 3.6vw, 48px); line-height: 1; letter-spacing: -.045em; }
+  .plan .amt small { font-size: 17px; letter-spacing: -.01em; color: rgb(28 27 26 / .7); margin-left: 6px; }
+  .plan.dark .amt small, .plan.dark li, .plan.dark .sub { color: rgb(255 255 255 / .7); }
+  .plan .sub { font-size: 17px; line-height: 26px; color: rgb(28 27 26 / .7); margin-top: calc(-1 * var(--space-4)); }
+  .plan ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+  .plan li { position: relative; padding-left: 26px; font-size: 17px; line-height: 26px; color: rgb(28 27 26 / .7); }
+  .plan li::before { content: ""; position: absolute; left: 2px; top: 8px; width: 12px; height: 7px; border-left: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor; rotate: -45deg; opacity: .8; }
+  .plan .btn { justify-self: start; margin-top: auto; }
+  .price .fine { margin-top: var(--space-8); font-size: 14px; line-height: 20px; color: rgb(28 27 26 / .55); }
+  @media (max-width: 900px) {
+    .price { padding: var(--space-20) var(--space-6); }
+    .plans { grid-template-columns: 1fr; margin-top: var(--space-8); }
+    .plan { padding: var(--space-6); }
+  }
   .next { padding: 120px 24px; color: var(--dim); }
 </style><script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Was ist Stencit?", "acceptedAnswer": {"@type": "Answer", "text": "Stencit ist eine Online-Tattoo-Vorschau. Du legst dein Motiv auf ein Foto deiner Haut oder direkt ins Kamerabild und siehst vorher, wie das Tattoo an dieser Stelle und in dieser Größe wirkt. Danach druckst du es als Stencil in Originalgröße aus."}}, {"@type": "Question", "name": "Wie kann ich ein Tattoo virtuell anprobieren?", "acceptedAnswer": {"@type": "Answer", "text": "Mach ein Foto der Stelle oder nutz die Kamera, lade dein Motiv hoch und leg es auf die Haut. Stencit erkennt die Haut, entfernt den Hintergrund des Motivs und passt es der Körperform an. Verschieben, drehen und skalieren kannst du mit den Fingern."}}, {"@type": "Question", "name": "Ist Stencit kostenlos?", "acceptedAnswer": {"@type": "Answer", "text": "Ja, du kannst Stencit kostenlos nutzen. Ohne Konto probierst du ein Motiv aus, mit kostenlosem Konto jeden Monat drei. Dasselbe Motiv kannst du dabei so oft anprobieren, wie du willst."}}, {"@type": "Question", "name": "Wie genau ist die Größe in der Vorschau?", "acceptedAnswer": {"@type": "Answer", "text": "Stencit rechnet die Größe in echte Zentimeter um, anhand von Anhaltspunkten im Bild wie Gesicht oder Hand. Am genauesten wird es, wenn du eine Karte im Scheckkartenformat neben die Stelle hältst. Die Größe siehst du jederzeit in der Vorschau."}}, {"@type": "Question", "name": "Was passiert mit meinen Fotos?", "acceptedAnswer": {"@type": "Answer", "text": "Deine Fotos bleiben auf deinem Gerät. Hauterkennung, Tiefenmessung und das fertige Vorschaubild werden direkt in deinem Browser berechnet und nicht an uns oder Dritte übertragen."}}, {"@type": "Question", "name": "Kann ich das Motiv als Stencil ausdrucken?", "acceptedAnswer": {"@type": "Answer", "text": "Ja. Stencit erstellt ein Flash-Sheet in Originalgröße für A5, A4, A3 oder Letter, auf Wunsch mit etwas kleineren und größeren Varianten zum Vergleichen. Druck es mit 100 % Skalierung, dann stimmt das Maß."}}, {"@type": "Question", "name": "Wie teile ich meine Flashes mit Kunden?", "acceptedAnswer": {"@type": "Answer", "text": "Als Artist teilst du deine Flashes per Link. Deine Kunden öffnen ihn und probieren die Motive direkt auf ihrer Haut an. Die Flashes werden vor dem Hochladen verschlüsselt, du legst fest, wie lange der Link gilt, und kannst ihn jederzeit beenden."}}, {"@type": "Question", "name": "Brauche ich eine App?", "acceptedAnswer": {"@type": "Answer", "text": "Nein. Stencit läuft direkt im Browser, auf dem Handy und am Computer. Eine iPhone-App ist in Planung, mit deinem Konto kannst du dich dafür vormerken lassen."}}]}</script>
 </head>
@@ -304,6 +329,30 @@
     <div class="dots"><button aria-label="Beispiel 1" aria-current="true"></button><button aria-label="Beispiel 2"></button><button aria-label="Beispiel 3"></button><button aria-label="Beispiel 4"></button><button aria-label="Beispiel 5"></button><button aria-label="Beispiel 6"></button><button aria-label="Beispiel 7"></button></div>
   </div>
 </section>
+<section class="price" aria-label="Preise">
+  <div class="head">
+    <h2>Preise</h2>
+    <p>Probier Stencit kostenlos. Mehr Motive gibt es als Credits, ganz ohne Abo.</p>
+    <div class="switch" role="tablist" data-i="0"><span class="thumb" aria-hidden="true"></span><button role="tab" aria-selected="true" aria-controls="price-tattoo">Für dein Tattoo</button><button role="tab" aria-selected="false" aria-controls="price-artists">Für Artists</button></div>
+  </div>
+  <div class="plans" id="price-tattoo" role="tabpanel">
+    <article class="plan"><h3>Free</h3><div class="amt">0 €</div><p class="sub">Mit kostenlosem Konto</p>
+      <ul><li>3 Credits jeden Monat</li><li>1 Credit = 1 neues Motiv</li><li>Dasselbe Motiv so oft anprobieren, wie du willst</li><li>3 Stencils gesichert</li></ul>
+      <a class="btn hellgrau" href="#">Kostenlos starten</a></article>
+    <article class="plan"><h3>10 Credits</h3><div class="amt">4,99 €<small>einmalig</small></div><p class="sub">Für ein paar Ideen mehr</p>
+      <ul><li>10 neue Motive</li><li>Verfallen nicht</li><li>Kein Abo</li></ul>
+      <a class="btn schwarz" href="#">Credits kaufen</a></article>
+    <article class="plan dark"><h3>25 Credits</h3><div class="amt">9,99 €<small>einmalig</small></div><p class="sub">Für die große Planung</p>
+      <ul><li>25 neue Motive</li><li>Verfallen nicht</li><li>Kein Abo</li></ul>
+      <a class="btn weiss" href="#">Credits kaufen</a></article>
+  </div>
+  <div class="plans one" id="price-artists" role="tabpanel" hidden>
+    <article class="plan dark"><h3>Artist</h3><div class="amt">Preis folgt<small>pro Monat</small></div><p class="sub">14 Tage kostenlos testen, jederzeit kündbar</p>
+      <ul><li>Unbegrenzt Motive bei deinen Kunden anprobieren</li><li>Stencils in Originalgröße drucken</li><li>Session-Übersicht mit Nadeln und Farben</li><li>Flashes per Link teilen</li></ul>
+      <a class="btn weiss" href="#">Kostenlos testen</a></article>
+  </div>
+  <p class="fine">Platzhalter: Pakete und Preise sind noch nicht final. Alle Preise inklusive Mehrwertsteuer.</p>
+</section>
 <section class="faq" aria-label="Häufige Fragen">
   <div class="intro">
     <h2>Noch Fragen?</h2>
@@ -353,7 +402,13 @@ document.querySelectorAll('.panel').forEach(panel => {
 });
 // Switch: Karten wenden sich nacheinander von links nach rechts (beide Seiten stehen im HTML)
 document.querySelectorAll('.switch').forEach(sw => {
-  const fn = sw.closest('.fn'), tabs = [...sw.querySelectorAll('[role=tab]')], thumb = sw.querySelector('.thumb'), foot = fn.querySelector('.foot p');
+  const fn = sw.closest('.fn'), tabs = [...sw.querySelectorAll('[role=tab]')], thumb = sw.querySelector('.thumb'), foot = fn?.querySelector('.foot p');
+  if (!fn) { // Preise: Tab-Inhalte einfach umschalten (beide stehen im HTML)
+    tabs.forEach((t, i) => t.onclick = () => { if (sw.dataset.i == i) return; sw.dataset.i = i;
+      thumb.classList.remove('move'); void thumb.offsetWidth; thumb.classList.add('move');
+      tabs.forEach(b => { const on = b === t; b.setAttribute('aria-selected', on); document.getElementById(b.getAttribute('aria-controls')).hidden = !on; }); });
+    return;
+  }
   tabs.forEach((t, i) => t.onclick = () => {
     if (sw.dataset.i == i) return;
     sw.dataset.i = i;
