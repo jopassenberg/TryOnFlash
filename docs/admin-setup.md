@@ -20,6 +20,9 @@ Wichtig: Schlüssel nie in den Chat kopieren, nur direkt in Cloudflare eintragen
 Supabase → SQL Editor → New query → Inhalt von `supabase/admin.sql` einfügen → Run.
 Ergebnis: Tabelle `admin_audit` und die Funktionen `admin_add_tokens`, `admin_set_plan`, `admin_log` (nur für den Server).
 
+Danach genauso `supabase/admin-docs.sql` ausführen: privater Speicher `admin-docs` (nur PDF/Bilder, max. 25 MB) und Tabelle `admin_docs`
+für den Bereich **Dokumente**. Auch hier kommt nur der Server dran, die App nicht.
+
 ## Schritt 2: Cloudflare Access (Zero Trust, kostenlos bis 50 Personen)
 
 1. Cloudflare-Dashboard → **Zero Trust**. Beim ersten Mal einen Team-Namen wählen, z. B. `stencit`
@@ -58,3 +61,19 @@ Später für echte Zahlungen denselben Schlüssel im Live-Modus anlegen und aust
 
 `https://admin.stencit.com` öffnen → Cloudflare fragt nach der E-Mail → Code eingeben → Übersicht erscheint.
 Unten links stehen „Datenbank“ und „Stripe“ grün, wenn beide Schlüssel stimmen.
+
+## Dokumente
+
+Im Bereich **Dokumente** liegen Gewerbe, Finanzamt, Bank, Zahlungen, Belege, Verträge, Rechtliches und App-Unterlagen.
+Hochladen per Knopf oder Datei hineinziehen. Kategorie und Datum werden aus dem Dateinamen erkannt
+(z. B. `2026-11-24 Finanzamt Steuernummer.pdf`), lassen sich vor dem Hochladen aber ändern.
+Filtern nach Kategorie und Jahr, Suche in Titel, Notiz und Stichwörtern. Löschen heißt Papierkorb: ausgeblendet, jederzeit wiederherstellbar.
+Dateien gibt es nur über den Admin-Server (keine öffentlichen Links). Jede Aktion steht im Protokoll.
+
+**Fotos von Papierdokumenten** macht das Scan-Werkzeug zu sauberen PDF-Kopien (gerade gerückt, Knicke und Schatten weg, weißes Papier):
+
+```
+swift tools/scan/scan.swift --out "2026-11-24 Finanzamt Steuernummer.pdf" foto1.jpg foto2.jpg
+```
+
+`--gray` für Schwarz-Weiß wie ein Kopierer, `--card` für Ausweise/Karten in Originalgröße auf einer A4-Seite.

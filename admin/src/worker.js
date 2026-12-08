@@ -81,10 +81,89 @@ async function stripe(env, path, params, method) {
   return data;
 }
 
+// ---------- Dokumente: Dateien im privaten Bucket admin-docs, Verzeichnis in admin_docs ----------
+const CATS = ["gewerbe", "finanzamt", "bank", "zahlungen", "belege", "vertraege", "rechtliches", "app", "sonstiges"];
+const MAX_DOC = 25 * 1024 * 1024;
+// Dateiart an den ersten Bytes erkennen, nicht an Name oder Angabe des Browsers
+function sniff(b) {
+  if (b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44 && b[3] === 0x46) return ["application/pdf", "pdf"];
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return ["image/jpeg", "jpg"];
+  if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return ["image/png", "png"];
+  if (b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50) return ["image/webp", "webp"];
+  return null;
+}
+function docFields(o, partial) { // geprüfte Felder aus Formular oder JSON
+  const f = {};
+  if (!partial || "title" in o) { f.title = String(o.title || "").trim().slice(0, 200); if (!f.title) throw Object.assign(new Error("Titel fehlt"), { status: 400 }); }
+  if (!partial || "category" in o) { f.category = CATS.includes(o.category) ? o.category : "sonstiges"; }
+  if (!partial || "tags" in o) { f.tags = [...new Set(String(o.tags || "").split(",").map(t => t.trim().toLowerCase().slice(0, 40)).filter(Boolean))].slice(0, 20); }
+  if (!partial || "doc_date" in o) { const d = String(o.doc_date || ""); f.doc_date = /^\d{4}-\d{2}-\d{2}$/.test(d) && !isNaN(new Date(d)) ? d : null; }
+  if (!partial || "notes" in o) { f.notes = String(o.notes || "").slice(0, 2000); }
+  return f;
+}
+async function storage(env, path, init = {}) {
+  if (!env.SUPABASE_SERVICE_KEY) throw Object.assign(new Error("Supabase-Schlüssel fehlt (Secret SUPABASE_SERVICE_KEY)"), { status: 503 });
+  const r = await fetch(`${env.SUPABASE_URL}/storage/v1/object/admin-docs/${path}`, { ...init, headers: { apikey: env.SUPABASE_SERVICE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_KEY}`, ...(init.headers || {}) } });
+  if (!r.ok) throw Object.assign(new Error(`Ablage ${r.status}`), { status: 502 });
+  return r;
+}
+async function docs(req, env, url, who, body) {
+  const p = url.pathname;
+  if (p === "/api/docs" && req.method === "GET") {
+    const q = (url.searchParams.get("q") || "").replace(/[^\p{L}\p{N} ._-]/gu, " ").trim().slice(0, 60);
+    const cat = url.searchParams.get("cat"), year = +url.searchParams.get("year"), trash = url.searchParams.get("trash") === "1";
+    let f = `/rest/v1/admin_docs?select=*&order=doc_date.desc.nullslast,created_at.desc&limit=500&deleted_at=${trash ? "not.is.null" : "is.null"}`;
+    if (CATS.includes(cat)) f += `&category=eq.${cat}`;
+    if (year >= 2000 && year <= 2100) f += `&doc_date=gte.${year}-01-01&doc_date=lt.${year + 1}-01-01`;
+    if (q) { const w = encodeURIComponent(`*${q}*`); f += `&or=(title.ilike.${w},notes.ilike.${w}${/^[\p{L}\p{N}_-]+$/u.test(q) ? `,tags.cs.{${encodeURIComponent(q.toLowerCase())}}` : ""})`; }
+    const [{ data }, { data: all }] = await Promise.all([sb(env, f), sb(env, "/rest/v1/admin_docs?select=category,doc_date&deleted_at=is.null&limit=5000")]);
+    const counts = {}, years = new Set();
+    for (const d of all) { counts[d.category] = (counts[d.category] || 0) + 1; if (d.doc_date) years.add(+d.doc_date.slice(0, 4)); }
+    return json({ docs: data, counts, total: all.length, years: [...years].sort((a, b) => b - a) });
+  }
+  if (p === "/api/docs" && req.method === "POST") { // Hochladen: multipart mit Datei + Feldern
+    const fd = await req.formData(), file = fd.get("file");
+    if (!file || typeof file === "string") return json({ error: "Keine Datei" }, 400);
+    if (file.size > MAX_DOC) return json({ error: "Datei größer als 25 MB" }, 400);
+    const bytes = new Uint8Array(await file.arrayBuffer()), kind = sniff(bytes);
+    if (!kind) return json({ error: "Nur PDF, JPG, PNG oder WebP" }, 400);
+    const f = docFields(Object.fromEntries(fd.entries()), false), id = crypto.randomUUID(), path = `${f.category}/${id}.${kind[1]}`;
+    await storage(env, path, { method: "POST", body: bytes, headers: { "Content-Type": kind[0], "x-upsert": "false" } });
+    const { data } = await sb(env, "/rest/v1/admin_docs", { method: "POST", body: { id, created_by: who, ...f, path, mime: kind[0], size: bytes.length }, headers: { Prefer: "return=representation" } });
+    await log(env, who, "doc.upload", id, { title: f.title, category: f.category, size: bytes.length });
+    return json({ doc: data[0] });
+  }
+  const m = p.match(/^\/api\/docs\/([0-9a-f-]{36})(\/file|\/trash|\/restore)?$/i);
+  if (!m) return json({ error: "nicht gefunden" }, 404);
+  const id = m[1], { data: rows } = await sb(env, `/rest/v1/admin_docs?select=*&id=eq.${id}`), doc = rows[0];
+  if (!doc) return json({ error: "Dokument nicht gefunden" }, 404);
+  if (m[2] === "/file" && req.method === "GET") { // Ansehen/Herunterladen über den Server, keine öffentlichen Links
+    const r = await storage(env, doc.path), dl = url.searchParams.get("download") === "1";
+    const ext = doc.path.split(".").pop(), name = (doc.doc_date ? doc.doc_date + " " : "") + doc.title.replace(/[^\p{L}\p{N} ._()-]/gu, "") + "." + ext;
+    return new Response(r.body, { headers: { ...SEC, "Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'self'", "X-Frame-Options": "SAMEORIGIN", "Content-Type": doc.mime,
+      "Content-Disposition": `${dl ? "attachment" : "inline"}; filename*=UTF-8''${encodeURIComponent(name)}` } });
+  }
+  if (!m[2] && req.method === "POST") { // Angaben ändern
+    const f = docFields(body, true); if (!Object.keys(f).length) return json({ error: "Nichts zu ändern" }, 400);
+    const { data } = await sb(env, `/rest/v1/admin_docs?id=eq.${id}`, { method: "PATCH", body: f, headers: { Prefer: "return=representation" } });
+    await log(env, who, "doc.edit", id, f);
+    return json({ doc: data[0] });
+  }
+  if ((m[2] === "/trash" || m[2] === "/restore") && req.method === "POST") { // Papierkorb statt endgültig löschen
+    const del = m[2] === "/trash" ? new Date().toISOString() : null;
+    await sb(env, `/rest/v1/admin_docs?id=eq.${id}`, { method: "PATCH", body: { deleted_at: del } });
+    await log(env, who, del ? "doc.trash" : "doc.restore", id, { title: doc.title });
+    return json({ ok: true });
+  }
+  return json({ error: "nicht gefunden" }, 404);
+}
+
 // ---------- API ----------
 const UUID = /^[0-9a-f-]{36}$/i;
 async function api(req, env, url, who) {
-  const p = url.pathname, body = req.method === "POST" ? await req.json().catch(() => ({})) : null;
+  const p = url.pathname, isJson = (req.headers.get("Content-Type") || "").includes("application/json");
+  const body = req.method === "POST" && isJson ? await req.json().catch(() => ({})) : {};
+  if (p.startsWith("/api/docs")) return docs(req, env, url, who, body);
   if (p === "/api/me") return json({ email: who, stripe: !!env.STRIPE_SECRET_KEY, supabase: !!env.SUPABASE_SERVICE_KEY, mode: (env.STRIPE_SECRET_KEY || "").includes("_test_") ? "test" : "live" });
 
   if (p === "/api/stats") {

@@ -4,7 +4,10 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": 
 const date = s => s ? new Date(typeof s === "number" ? s * 1000 : s).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" }) : "–";
 const day = s => s ? new Date(s).toLocaleDateString("de-DE", { dateStyle: "medium" }) : "–";
 const eur = (c, cur = "eur") => c == null ? "–" : (c / 100).toLocaleString("de-DE", { style: "currency", currency: cur.toUpperCase() });
-const ACTIONS = { "credits.add": "Credits", "plan.set": "Tarif", "stripe.package.create": "Paket angelegt", "stripe.package.archive": "Paket archiviert" };
+const ACTIONS = { "credits.add": "Credits", "plan.set": "Tarif", "stripe.package.create": "Paket angelegt", "stripe.package.archive": "Paket archiviert",
+  "doc.upload": "Dokument hochgeladen", "doc.edit": "Dokument geändert", "doc.trash": "Dokument im Papierkorb", "doc.restore": "Dokument wiederhergestellt" };
+const CATS = { gewerbe: "Gewerbe", finanzamt: "Finanzamt", bank: "Bank", zahlungen: "Zahlungen", belege: "Belege", vertraege: "Verträge", rechtliches: "Rechtliches", app: "App & Marke", sonstiges: "Sonstiges" };
+const size = n => n > 1048576 ? (n / 1048576).toLocaleString("de-DE", { maximumFractionDigits: 1 }) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
 let ME = null;
 
 async function api(path, body) {
@@ -89,6 +92,39 @@ const VIEWS = {
     } catch (e) { $("#pay").innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
   },
 
+  async docs() {
+    const st = { cat: "", year: "", q: "", trash: false };
+    main.innerHTML = `<div class="head"><div><h1>Dokumente</h1><p>Alles Wichtige zu Stencit an einem Ort: Gewerbe, Finanzamt, Bank, Verträge, Belege</p></div>
+      <div class="row"><input class="input" id="dq" placeholder="Suchen: Titel, Notiz, Stichwort" style="width:min(300px,100%)" autocomplete="off">
+      <button class="btn primary" id="dUp">Hochladen</button><input type="file" id="dFile" multiple accept="application/pdf,image/jpeg,image/png,image/webp" hidden></div></div>${setupHint()}
+      <div class="row" style="justify-content:space-between"><div class="chips" id="dCats"></div>
+        <div class="row"><select class="input" id="dYear" style="height:34px;border-radius:var(--r-in)"><option value="">Alle Jahre</option></select>
+        <button class="chip" id="dTrash" aria-pressed="false">Papierkorb</button></div></div>
+      <div class="card drop" id="dDrop"><div id="dList"><div class="empty">Lädt …</div></div>
+        <p class="hint">Dateien einfach hierher ziehen. PDF, JPG, PNG oder WebP bis 25 MB. Kategorie und Datum werden aus dem Dateinamen erkannt (z. B. „2026-11-24 Finanzamt Steuernummer.pdf“).</p></div>`;
+    const load = async () => {
+      const qs = new URLSearchParams({ q: st.q, cat: st.cat, year: st.year, trash: st.trash ? "1" : "" });
+      try { const r = await api("/api/docs?" + qs);
+        $("#dCats").innerHTML = [["", "Alle", r.total], ...Object.entries(CATS).map(([k, v]) => [k, v, r.counts[k] || 0])].filter(([k, , n]) => !k || n || k === st.cat)
+          .map(([k, v, n]) => `<button class="chip" data-c="${k}" aria-pressed="${st.cat === k}">${esc(v)} <small>${n}</small></button>`).join("");
+        $("#dCats").querySelectorAll("[data-c]").forEach(b => b.onclick = () => { st.cat = b.dataset.c; load(); });
+        $("#dYear").innerHTML = `<option value="">Alle Jahre</option>` + r.years.map(y => `<option ${String(y) === st.year ? "selected" : ""}>${y}</option>`).join("");
+        $("#dList").innerHTML = r.docs.length ? `<div class="docs">${r.docs.map(docRow).join("")}</div>`
+          : `<div class="empty">${st.trash ? "Papierkorb ist leer" : st.q || st.cat || st.year ? "Nichts gefunden" : "Noch keine Dokumente. Zieh Dateien hierher oder tippe auf „Hochladen“."}</div>`;
+        $("#dList").querySelectorAll("[data-doc]").forEach(b => b.onclick = () => docDrawer(r.docs.find(d => d.id === b.dataset.doc), load));
+      } catch (e) { $("#dList").innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+    };
+    let t = 0; $("#dq").oninput = () => { clearTimeout(t); t = setTimeout(() => { st.q = $("#dq").value.trim(); load(); }, 300); };
+    $("#dYear").onchange = () => { st.year = $("#dYear").value; load(); };
+    $("#dTrash").onclick = () => { st.trash = !st.trash; $("#dTrash").setAttribute("aria-pressed", st.trash); load(); };
+    $("#dUp").onclick = () => $("#dFile").click(); $("#dFile").onchange = () => { uploadSheet([...$("#dFile").files], load); $("#dFile").value = ""; };
+    const dz = $("#dDrop"); let n = 0;
+    dz.ondragenter = e => { e.preventDefault(); n++; dz.classList.add("over"); }; dz.ondragover = e => e.preventDefault();
+    dz.ondragleave = () => { if (--n <= 0) { n = 0; dz.classList.remove("over"); } };
+    dz.ondrop = e => { e.preventDefault(); n = 0; dz.classList.remove("over"); const f = [...e.dataTransfer.files]; if (f.length) uploadSheet(f, load); };
+    load();
+  },
+
   async audit() {
     main.innerHTML = `<div class="head"><div><h1>Protokoll</h1><p>Jede Änderung im Admin Center. Einträge lassen sich nicht ändern oder löschen.</p></div></div><div class="card"><div id="au"><div class="empty">Lädt …</div></div></div>`;
     try { const { audit } = await api("/api/audit"); $("#au").innerHTML = auditTable(audit); } catch (e) { $("#au").innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
@@ -100,11 +136,82 @@ function auditText(a) {
   const d = a.details || {};
   if (a.action === "credits.add") return `${d.delta > 0 ? "+" : ""}${d.delta} Credits (jetzt ${d.tokens_after})${d.reason ? " · " + esc(d.reason) : ""}`;
   if (a.action === "plan.set") return `${d.plan === "unlimited" ? "Unlimited" + (d.until ? " bis " + day(d.until) : "") : "Free"}${d.reason ? " · " + esc(d.reason) : ""}`;
+  if (a.action.startsWith("doc.")) return `${esc(d.title || "")}${d.category ? " · " + esc(CATS[d.category] || d.category) : ""}`;
   if (a.action.startsWith("stripe.package")) return `${esc(d.name || a.target)}${d.credits ? " · " + d.credits + " Credits · " + eur(d.amount) : ""}`;
   return esc(JSON.stringify(d));
 }
 const auditTable = list => list?.length ? `<table><thead><tr><th>Zeit</th><th>Wer</th><th>Was</th><th>Details</th></tr></thead><tbody>${list.map(a => `
   <tr style="cursor:default"><td class="muted">${date(a.created_at)}</td><td class="muted">${esc(a.actor)}</td><td>${esc(ACTIONS[a.action] || a.action)}</td><td>${auditText(a)}</td></tr>`).join("")}</tbody></table>` : `<div class="empty">Noch keine Einträge</div>`;
+
+// ---------- Dokumente: Zeile, Hochladen, Detail ----------
+const docRow = d => `<button class="doc" data-doc="${d.id}"><span class="ic ${d.mime === "application/pdf" ? "pdf" : ""}">${d.mime === "application/pdf" ? "PDF" : "BILD"}</span>
+  <span><b>${esc(d.title)}</b><span class="meta"><span class="tag">${esc(CATS[d.category] || d.category)}</span>${d.doc_date ? `<span>${day(d.doc_date)}</span>` : ""}${d.tags.map(x => `<span>#${esc(x)}</span>`).join("")}</span></span>
+  <span class="muted hide-sm" style="font-size:13px">${size(d.size)}</span></button>`;
+// Aus dem Dateinamen raten: Datum, Kategorie, Titel
+const KEYS = [["finanzamt", /finanzamt|steuer|elster|ust|umsatzsteuer|fragebogen/i], ["gewerbe", /gewerbe|ihk|handelsregister|anmeldung/i], ["bank", /bank|konto|iban|kontoauszug|qonto|kontist|n26|sparkasse/i],
+  ["zahlungen", /stripe|paypal|zahlungsanbieter|auszahlung/i], ["belege", /rechnung|beleg|quittung|invoice|receipt/i], ["vertraege", /vertrag|vereinbarung|agreement|kündigung/i],
+  ["rechtliches", /agb|datenschutz|impressum|marke|dpma|euipo|recht|dsgvo/i], ["app", /app|stencit|logo|design|apple|google play|domain/i]];
+function guess(name) {
+  let base = name.replace(/\.[a-z0-9]+$/i, ""), date = "";
+  const m1 = base.match(/(20\d{2})[-_.]?(0[1-9]|1[0-2])[-_.]?(0[1-9]|[12]\d|3[01])/), m2 = base.match(/(0?[1-9]|[12]\d|3[01])\.(0?[1-9]|1[0-2])\.(20\d{2})/);
+  if (m1) { date = `${m1[1]}-${m1[2]}-${m1[3]}`; base = base.replace(m1[0], ""); } else if (m2) { date = `${m2[3]}-${m2[2].padStart(2, "0")}-${m2[1].padStart(2, "0")}`; base = base.replace(m2[0], ""); }
+  const cat = (KEYS.find(([, re]) => re.test(name)) || ["sonstiges"])[0];
+  const title = base.replace(/[_]+/g, " ").replace(/^\s*\d{1,2}\s+/, "").replace(/\s{2,}/g, " ").replace(/^[\s–-]+|[\s–-]+$/g, "") || name;
+  return { title, cat, date };
+}
+const catOpts = sel => Object.entries(CATS).map(([k, v]) => `<option value="${k}" ${k === sel ? "selected" : ""}>${esc(v)}</option>`).join("");
+function uploadSheet(files, done) {
+  const ok = files.filter(f => /^(application\/pdf|image\/(jpeg|png|webp))$/.test(f.type) && f.size <= 25 * 1048576), skipped = files.length - ok.length;
+  if (!ok.length) return toast("Nur PDF, JPG, PNG oder WebP bis 25 MB", true);
+  const bg = Object.assign(document.createElement("div"), { className: "modal-bg" });
+  bg.innerHTML = `<div class="modal" style="width:min(640px,100%)" role="dialog" aria-label="Hochladen"><h3>${ok.length} ${ok.length === 1 ? "Datei" : "Dateien"} hochladen</h3>
+    ${skipped ? `<p>${skipped} übersprungen (falsches Format oder größer als 25 MB).</p>` : ""}
+    <div class="up-list">${ok.map((f, i) => { const g = guess(f.name); return `<div class="up" data-i="${i}"><span class="name">${esc(f.name)} · ${size(f.size)}</span>
+      <div class="field"><label>Titel</label><input class="input" data-k="title" value="${esc(g.title)}"></div>
+      <div class="field"><label>Kategorie</label><select class="input" data-k="category">${catOpts(g.cat)}</select></div>
+      <div class="field"><label>Datum</label><input class="input" type="date" data-k="doc_date" value="${g.date}"></div><span class="st"></span></div>`; }).join("")}</div>
+    <div class="row" style="justify-content:flex-end"><button class="btn outline" data-n>Abbrechen</button><button class="btn primary" data-y>Hochladen</button></div></div>`;
+  document.body.append(bg); const close = () => bg.remove();
+  bg.querySelector("[data-n]").onclick = close;
+  bg.querySelector("[data-y]").onclick = async e => {
+    e.target.disabled = true; bg.querySelector("[data-n]").disabled = true; let good = 0;
+    for (const [i, f] of ok.entries()) {
+      const row = bg.querySelector(`.up[data-i="${i}"]`), fd = new FormData(); fd.append("file", f);
+      row.querySelectorAll("[data-k]").forEach(x => fd.append(x.dataset.k, x.value)); row.querySelector(".st").textContent = "Lädt hoch …";
+      try { const r = await fetch("/api/docs", { method: "POST", headers: { "X-Stencit-Admin": "1" }, body: fd }), j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.error || `Fehler ${r.status}`); row.classList.add("done"); row.querySelector(".st").textContent = "Fertig"; good++;
+      } catch (er) { row.querySelector(".st").innerHTML = `<span style="color:var(--accent)">${esc(er.message)}</span>`; }
+    }
+    toast(`${good} von ${ok.length} hochgeladen`, good < ok.length); done();
+    if (good === ok.length) close(); else { bg.querySelector("[data-n]").disabled = false; bg.querySelector("[data-n]").textContent = "Schließen"; }
+  };
+}
+function docDrawer(d, reload) {
+  const bg = Object.assign(document.createElement("div"), { className: "drawer-bg" }), dr = Object.assign(document.createElement("aside"), { className: "drawer" });
+  const close = () => { bg.remove(); dr.remove(); }; bg.onclick = close; document.body.append(bg, dr);
+  const src = `/api/docs/${d.id}/file`;
+  dr.style.width = "min(640px, calc(100vw - 24px))";
+  dr.innerHTML = `<div class="top"><div><h3>${esc(d.title)}</h3><p class="muted">${esc(CATS[d.category] || d.category)}${d.doc_date ? " · " + day(d.doc_date) : ""} · ${size(d.size)}</p></div><button class="x" aria-label="Schließen">✕</button></div>
+    ${d.mime === "application/pdf" ? `<iframe class="preview" src="${src}" title="Vorschau"></iframe>` : `<img class="preview" src="${src}" alt="">`}
+    <div class="row"><a class="btn secondary" href="${src}" target="_blank" rel="noopener">In neuem Tab öffnen</a><a class="btn secondary" href="${src}?download=1">Herunterladen</a></div>
+    <div class="box"><h4>Angaben</h4>
+      <div class="field"><label>Titel</label><input class="input" id="eT" value="${esc(d.title)}"></div>
+      <div class="row"><div class="field" style="flex:1"><label>Kategorie</label><select class="input" id="eC">${catOpts(d.category)}</select></div>
+        <div class="field" style="flex:1"><label>Datum auf dem Dokument</label><input class="input" id="eD" type="date" value="${d.doc_date || ""}"></div></div>
+      <div class="field"><label>Stichwörter (mit Komma)</label><input class="input" id="eG" value="${esc(d.tags.join(", "))}" placeholder="z. B. steuernummer, 2026"></div>
+      <div class="field"><label>Notiz</label><textarea class="input" id="eN" rows="3" style="height:auto;padding:10px 14px;resize:vertical">${esc(d.notes)}</textarea></div>
+      <button class="btn primary" id="eSave">Speichern</button></div>
+    <dl class="info"><div><dt>Hochgeladen</dt><dd>${date(d.created_at)}</dd></div><div><dt>Von</dt><dd>${esc(d.created_by)}</dd></div></dl>
+    ${d.deleted_at ? `<button class="btn secondary" id="eRest">Wiederherstellen</button>` : `<button class="btn danger" id="eDel">In den Papierkorb</button>`}`;
+  dr.querySelector(".x").onclick = close;
+  $("#eSave").onclick = async () => {
+    try { await api(`/api/docs/${d.id}`, { title: $("#eT").value, category: $("#eC").value, doc_date: $("#eD").value, tags: $("#eG").value, notes: $("#eN").value });
+      toast("Gespeichert"); close(); reload(); } catch (e) { toast(e.message, true); }
+  };
+  const mv = async (what, msg) => { try { await api(`/api/docs/${d.id}/${what}`, {}); toast(msg); close(); reload(); } catch (e) { toast(e.message, true); } };
+  if ($("#eDel")) $("#eDel").onclick = async () => { if (await confirmBox("In den Papierkorb?", `„${esc(d.title)}“ wird ausgeblendet. Im Papierkorb kannst du es jederzeit wiederherstellen.`, "In den Papierkorb", true)) mv("trash", "Im Papierkorb"); };
+  if ($("#eRest")) $("#eRest").onclick = () => mv("restore", "Wiederhergestellt");
+}
 
 // ---------- Nutzer-Detail: Credits und Unlimited ----------
 async function userDrawer(id) {
