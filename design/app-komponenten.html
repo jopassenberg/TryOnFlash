@@ -101,6 +101,12 @@
   .sheet p.dim { color: var(--text-2); } .sheet.dark p.dim { color: oklch(100% 0 0 / .55); }
   .rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
   .rules div { background: var(--card); border-radius: var(--r-box); padding: 16px 18px; display: grid; gap: 4px; } .rules b { font-weight: 400; } .rules p { color: var(--text-2); font-size: 14px; line-height: 1.5; }
+  .modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+  .mode { background: var(--card); border-radius: var(--r-box); padding: 20px; display: grid; gap: 12px; align-content: start; }
+  .mode.rec { box-shadow: inset 0 0 0 2px var(--ink); }
+  .mode h3 { font-size: 18px; letter-spacing: -.02em; } .mode .tag { justify-self: start; }
+  .mode ul { margin: 0; padding-left: 18px; color: var(--text-2); display: grid; gap: 4px; } .mode li b { font-weight: 400; color: var(--ink); }
+  .swatch-row { display: flex; gap: 8px; } .swatch-row i { flex: 1; height: 56px; border-radius: 12px; display: grid; place-items: end start; padding: 8px; font-style: normal; font-size: 12px; }
 </style></head>
 <body><div class="page">
 <header><h1>App-Komponenten</h1><p>Bausteine der Stencit-App ab Dezember 2026: etwas eckiger als vorher, aber weich. Gleiche Dinge sehen gleich aus. Der Foto-Screen (Karte, Kamera-Leiste, Werkzeug-Dock) bleibt rund wie bisher.</p></header>
@@ -113,6 +119,25 @@
   <div><b>Ein Hauptknopf je Fenster</b><p>Schwarz auf hell, weiß auf dunkel. Alles andere sekundär oder umrandet.</p></div>
   <div><b>Rot nur für Marke und Löschen</b><p>Tags und Warnungen dürfen rot sein, Buttons sonst nicht.</p></div>
 </div></section>
+
+<section><h2>Hell oder dunkel: die Regel</h2>
+  <p>Bisher entscheidet jedes Fenster selbst, ob es hell oder dunkel ist. Das wirkt zufällig. Ab jetzt gilt eine Regel für die ganze App. Zwei Varianten zur Auswahl, empfohlen ist A.</p>
+  <div class="modes">
+    <div class="mode rec"><span class="tag solid">Empfohlen</span><h3>A · Hell überall, dunkel nur das Bild</h3>
+      <div class="swatch-row"><i style="background:#fff;box-shadow:inset 0 0 0 1px #0001">Fenster</i><i style="background:#f4f3f1">Flächen</i><i style="background:#141414;color:#fff">Bild</i></div>
+      <ul><li><b>Hell:</b> alle Fenster, Panels, Dialoge, Editor, Sammlung, Flash-Sheet, Teilen, Anmelden</li>
+        <li><b>Dunkel:</b> nur die Bildfläche (Kamera, Foto, Scan), die Insel oben und Hinweis-Toasts</li>
+        <li><b>Schwarz</b> bleibt die Farbe des Hauptknopfs</li>
+        <li>Ausnahme mit Absicht: der Laufzeit-Slider beim Teilen bleibt dunkel mit rotem Schein</li></ul>
+      <p style="color:var(--text-2);font-size:14px">Passt zum Branding (hell, weißer Grund, schwarze Toasts) und zu Apps wie Canva oder Fotos: Das Bild ist dunkel gerahmt, alles drumherum ist ruhig und hell.</p></div>
+    <div class="mode"><h3>B · Dunkel beim Arbeiten am Bild, hell beim Verwalten</h3>
+      <div class="swatch-row"><i style="background:#141414;color:#fff">Studio</i><i style="background:#fff;box-shadow:inset 0 0 0 1px #0001">Verwalten</i></div>
+      <ul><li><b>Dunkel:</b> Kamera, Scan, Editor, Flash-Sheet, Teilen, Zusammenfassung</li>
+        <li><b>Hell:</b> Konto, Einstellungen, Sammlung, Anmelden, Rechtliches</li>
+        <li>Der Editor müsste dafür dunkel werden</li></ul>
+      <p style="color:var(--text-2);font-size:14px">Wirkt wie eine Profi-Foto-App. Nachteil: Anmelden oder Teilen öffnet sich mal aus dem hellen, mal aus dem dunklen Bereich und passt dann nicht immer.</p></div>
+  </div>
+</section>
 
 <section><h2>Radien und Höhen</h2><div class="tok">
   <div><i style="border-radius:14px"></i><b>Steuerelement</b><small>--r-ctl · 14 px · Höhe 44</small></div>
