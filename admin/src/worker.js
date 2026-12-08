@@ -309,17 +309,21 @@ async function site(env, url) {
   if (!env.DB) return json({ error: "Statistik-Datenbank nicht verbunden (D1-Bindung DB)" }, 503);
   await schema(env.DB);
   const days = Math.min(400, Math.max(1, +url.searchParams.get("days") || 30));
+  const page = String(url.searchParams.get("path") || "").slice(0, 120); // leer = alle Seiten
   const from = new Date(Date.now() - (days - 1) * DAY).toISOString().slice(0, 10), db = env.DB;
-  const visits = "(select distinct day, vid from events where day >= ?1)"; // ein Besuch = ein Besucher an einem Tag
-  const top = col => db.prepare(`select ${col} k, count(distinct day || vid) n from events where day >= ?1 and name = 'pageview' and ${col} != '' group by ${col} order by n desc limit 10`).bind(from);
-  const [tot, series, funnel, live, ref, src, country, device, browser, os, path, lang] = await db.batch([
-    db.prepare(`select (select count(*) from ${visits}) visitors, (select count(*) from events where day >= ?1 and name = 'pageview') views`).bind(from),
-    db.prepare("select day, count(distinct vid) visitors, sum(name = 'pageview') views from events where day >= ?1 group by day order by day").bind(from),
-    db.prepare("select name, count(distinct day || vid) n from events where day >= ?1 group by name").bind(from),
-    db.prepare("select count(distinct vid) n from events where ts >= ?1").bind(Date.now() - 30 * 60000),
+  const w = `day >= ?1${page ? " and path = ?2" : ""}`, args = page ? [from, page] : [from];
+  const q = sql => db.prepare(sql).bind(...args);
+  const visits = `(select distinct day, vid from events where ${w})`; // ein Besuch = ein Besucher an einem Tag
+  const top = col => q(`select ${col} k, count(distinct day || vid) n from events where ${w} and name = 'pageview' and ${col} != '' group by ${col} order by n desc limit 10`);
+  const [tot, series, funnel, live, pages, ref, src, country, device, browser, os, path, lang] = await db.batch([
+    q(`select (select count(*) from ${visits}) visitors, (select count(*) from events where ${w} and name = 'pageview') views`),
+    q(`select day, count(distinct vid) visitors, sum(name = 'pageview') views from events where ${w} group by day order by day`),
+    q(`select name, count(distinct day || vid) n from events where ${w} group by name`),
+    db.prepare(`select count(distinct vid) n from events where ts >= ?1${page ? " and path = ?2" : ""}`).bind(...(page ? [Date.now() - 30 * 60000, page] : [Date.now() - 30 * 60000])),
+    db.prepare("select path k, count(distinct day || vid) n from events where day >= ?1 and name = 'pageview' and path != '' group by path order by n desc limit 50").bind(from),
     top("ref"), top("src"), top("country"), top("device"), top("browser"), top("os"), top("path"), top("lang")]);
   const f = Object.fromEntries(funnel.results.map(r => [r.name, r.n]));
-  return json({ days, from, visitors: tot.results[0]?.visitors || 0, views: tot.results[0]?.views || 0, live: live.results[0]?.n || 0,
+  return json({ days, from, path: page, pages: pages.results, visitors: tot.results[0]?.visitors || 0, views: tot.results[0]?.views || 0, live: live.results[0]?.n || 0,
     series: series.results, funnel: FUNNEL.map(k => ({ k, n: f[k] || 0 })),
     top: { ref: ref.results, src: src.results, country: country.results, device: device.results, browser: browser.results, os: os.results, path: path.results, lang: lang.results } });
 }

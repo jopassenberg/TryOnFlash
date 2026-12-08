@@ -62,7 +62,7 @@ export async function track(req, env, ctx, url) {
   let b; try { b = JSON.parse(await req.text()); } catch { return ok; }
   const name = String(b?.n || ""); if (!EVENTS.has(name)) return ok;
   let path = "/"; try { path = new URL(String(b.p || "/"), url.origin).pathname; } catch {}
-  path = clip(path.replace(/\/f\/[A-Za-z0-9_-]+.*/, "/f/…"), 120); // Teilen-Links nicht einzeln speichern
+  path = clip(path.replace(/\/f\/[A-Za-z0-9_-]+.*/, "/f/…").replace(/\.html$/, "").replace(/\/index$/, "/").replace(/(.)\/$/, "$1"), 120); // Teilen-Links nicht einzeln, /privacy.html = /privacy
   const src = clip(String(b.u || "").toLowerCase().replace(/[^a-z0-9._-]/g, ""), 40);
   const now = new Date(), day = now.toISOString().slice(0, 10), cf = req.cf || {};
   const lang = clip((req.headers.get("accept-language") || "").split(/[,;-]/)[0].toLowerCase(), 5);

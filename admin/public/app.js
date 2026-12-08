@@ -39,37 +39,47 @@ function rel(ts) { // „vor 3 Tagen“
 }
 const avatar = (u, lg) => `<span class="av${lg ? " lg" : ""}">${u.avatar ? `<img src="/api/users/${u.id}/avatar" alt="" loading="lazy">` : ""}${esc((u.name || u.email || "?").trim()[0] || "?")}</span>`;
 const stat = (label, v, dot = "", sub = "") => `<div class="stat"><span>${dot ? `<i class="dot ${dot}"></i>` : ""}${label}</span><b>${typeof v === "number" ? num(v) : v}</b>${sub ? `<small>${sub}</small>` : ""}</div>`;
-// Kennzahlen-Gruppe ohne Kachel: Überschrift mit Linie, darunter gleich breite Spalten
-const group = (title, stats, goTo = "") => `<section class="kg"><div class="kg-h"><h2>${title}</h2>${goTo ? `<button class="more" data-go="${goTo}">Ansehen<svg class="ic"><use href="#i-chevron--right"/></svg></button>` : ""}</div><div class="kg-s">${stats}</div></section>`;
 const card = (title, inner, more = "") => `<div class="card"><div class="card-h"><h2>${title}</h2>${more}</div>${inner}</div>`;
+// Kennzahl-Kachel: Zahl oben, Icon (oder Ampelpunkt) und Beschriftung unten
+const tile = (v, label, icon, goTo = "", dot = "") => `<${goTo ? `button data-go="${goTo}"` : "div"} class="tile"><b>${typeof v === "number" ? num(v) : v}</b>
+  <span>${dot ? `<i class="dot ${dot}"></i>` : `<svg class="ic"><use href="#i-${icon}"/></svg>`}${label}</span></${goTo ? "button" : "div"}>`;
+const AICON = a => a.startsWith("doc.") ? "document" : a.startsWith("stripe") || a === "plan.set" ? "card" : a === "credits.add" ? "data" : "time";
+const feed = list => list?.length ? `<div class="feed">${list.map(a => `<div class="fi"><span class="fic"><svg class="ic"><use href="#i-${AICON(a.action)}"/></svg></span>
+  <span><b>${auditText(a) || esc(ACTIONS[a.action] || a.action)}</b><small>${esc(ACTIONS[a.action] || a.action)} · ${date(a.created_at)}</small></span></div>`).join("")}</div>` : `<div class="empty">Noch keine Einträge</div>`;
 const err = e => `<div class="empty">${esc(e.message)}</div>`;
 
 // ---------- Ansichten ----------
 const VIEWS = {
   async home() {
-    main.innerHTML = `<div class="head"><h1>Übersicht</h1></div><div class="kgroups" id="groups"><div class="empty">Lädt …</div></div>
-      <div class="grid2 even"><div class="card"><div class="card-h"><h2>Neue Nutzer</h2><span class="hint">ein Punkt = eine Anmeldung</span></div><div id="dots"></div></div>
-      <div class="card"><div class="card-h"><h2>Letzte Änderungen</h2><button class="more" data-go="audit">Alle</button></div><div id="last"></div></div></div>`;
-    main.querySelectorAll("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go));
+    main.innerHTML = `<div class="head"><h1>Übersicht</h1></div><div class="tiles" id="tiles">${Array(6).fill(`<div class="tile"></div>`).join("")}</div>
+      <section class="sec"><div class="sec-h"><h2>Neue Nutzer</h2><span class="hint">ein Feld = ein Tag</span></div><div id="dots"></div></section>
+      <section class="sec"><div class="sec-h"><h2>Letzte Änderungen</h2><button class="more" data-go="audit">Alle<svg class="ic"><use href="#i-chevron--right"/></svg></button></div><div id="last"></div></section>`;
+    const bindGo = root => root.querySelectorAll("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go));
+    bindGo(main);
     try {
       const s = await api("/api/stats"), b = s.byStatus || {}, v = s.visitors;
-      $("#groups").innerHTML =
-        group("Nutzer", stat("Gesamt", s.users, "", `${num(b.unconfirmed || 0)} unbestätigt`) + stat("Aktiv", b.active || 0, "active", `${num(b.idle || 0)} ruhend · ${num(b.inactive || 0)} inaktiv`), "users") +
-        group("Website", v ? stat("Besucher heute", v.today) + stat("Besucher 7 Tage", v.week, "", `Ø ${(v.week / 7).toLocaleString("de-DE", { maximumFractionDigits: 1 })} pro Tag`) : `<div class="hint">Statistik noch nicht verbunden</div>`, "site") +
-        group("Nutzung", stat("Motive im Monat", s.usesThisMonth) + stat("Mit Credits", s.withTokens, "", `${num(s.unlimited)} mit Unlimited`));
-      $("#groups").querySelectorAll("[data-go]").forEach(x => x.onclick = () => go(x.dataset.go));
+      $("#tiles").innerHTML = [
+        tile(s.users, "Nutzer", "user", "users"), tile(b.active || 0, "Aktiv", "", "users/active", "active"), tile(b.unconfirmed || 0, "Unbestätigt", "", "users/unconfirmed", "unconfirmed"),
+        tile(v ? v.today : "–", "Besucher heute", "chart", "site"), tile(v ? v.week : "–", "Besucher 7 Tage", "chart", "site"), tile(s.usesThisMonth, "Motive im Monat", "data"),
+      ].join("");
+      bindGo($("#tiles"));
       $("#dots").innerHTML = dotMonths(s.daily || {}); bindTips($("#dots"));
-    } catch (e) { $("#groups").innerHTML = err(e); }
-    try { const { audit } = await api("/api/audit"); $("#last").innerHTML = auditList(audit.slice(0, 6)); } catch (e) { $("#last").innerHTML = err(e); }
+    } catch (e) { $("#tiles").innerHTML = err(e); }
+    try { const { audit } = await api("/api/audit"); $("#last").innerHTML = feed(audit.slice(0, 6)); } catch (e) { $("#last").innerHTML = err(e); }
   },
 
   async site() {
-    const st = { days: +(sessionStorage.getItem("site-days") || 30) };
-    main.innerHTML = `<div class="head"><h1>Website</h1><div class="seg" id="range">${[[1, "Heute"], [7, "7 Tage"], [30, "30 Tage"], [90, "90 Tage"]].map(([d, t]) => `<button data-d="${d}" aria-pressed="${d === st.days}">${t}</button>`).join("")}</div></div>
-      <div id="site"><div class="card"><div class="empty">Lädt …</div></div></div>`;
+    const st = { days: +(sessionStorage.getItem("site-days") || 30), path: sessionStorage.getItem("site-path") || "" };
+    main.innerHTML = `<div class="head"><h1>Website</h1><div class="row"><select class="chip" id="page" aria-label="Seite"><option value="">Alle Seiten</option></select>
+      <div class="seg" id="range">${[[1, "Heute"], [7, "7 Tage"], [30, "30 Tage"], [90, "90 Tage"]].map(([d, t]) => `<button data-d="${d}" aria-pressed="${d === st.days}">${t}</button>`).join("")}</div></div></div>
+      <div id="site"><div class="empty">Lädt …</div></div>`;
     $("#range").querySelectorAll("button").forEach(b => b.onclick = () => { st.days = +b.dataset.d; sessionStorage.setItem("site-days", st.days); $("#range").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); load(); });
+    $("#page").onchange = () => { st.path = $("#page").value; sessionStorage.setItem("site-path", st.path); load(); };
     const load = async () => {
-      try { const r = await api("/api/site?days=" + st.days); $("#site").innerHTML = siteHTML(r); bindTips($("#site")); }
+      try { const r = await api(`/api/site?days=${st.days}&path=${encodeURIComponent(st.path)}`);
+        const opts = r.pages.some(p => p.k === st.path) || !st.path ? r.pages : [...r.pages, { k: st.path, n: 0 }];
+        $("#page").innerHTML = `<option value="">Alle Seiten</option>` + opts.map(p => `<option value="${esc(p.k)}" ${p.k === st.path ? "selected" : ""}>${esc(pageName(p.k))} · ${num(p.n)}</option>`).join("");
+        $("#site").innerHTML = siteHTML(r); bindTips($("#site")); }
       catch (e) { $("#site").innerHTML = `<div class="card">${err(e)}</div>`; }
     };
     load();
@@ -142,7 +152,9 @@ const VIEWS = {
       <div class="toolbar"><div class="chips" id="dCats"></div>
         <div class="row"><select class="chip" id="dYear"><option value="">Alle Jahre</option></select>
         <button class="chip" id="dTrash" aria-pressed="false"><svg class="ic" style="width:15px;height:15px"><use href="#i-trash-can"/></svg>Papierkorb</button></div></div>
-      <div class="card drop" id="dDrop"><div id="dList"><div class="empty">Lädt …</div></div></div>`;
+      <div class="drop" id="dDrop"><button class="dropzone" id="dZone" type="button"><svg class="ic"><use href="#i-upload"/></svg>
+        <span><b>Dateien hierher ziehen</b><small>oder klicken zum Auswählen · PDF, JPG, PNG, WebP</small></span></button>
+        <div class="card"><div id="dList"><div class="empty">Lädt …</div></div></div></div>`;
     const load = async () => {
       const qs = new URLSearchParams({ q: st.q, cat: st.cat, year: st.year, trash: st.trash ? "1" : "" });
       try { const r = await api("/api/docs?" + qs);
@@ -151,14 +163,14 @@ const VIEWS = {
         $("#dCats").querySelectorAll("[data-c]").forEach(b => b.onclick = () => { st.cat = b.dataset.c; load(); });
         $("#dYear").innerHTML = `<option value="">Alle Jahre</option>` + r.years.map(y => `<option ${String(y) === st.year ? "selected" : ""}>${y}</option>`).join("");
         $("#dList").innerHTML = r.docs.length ? `<div class="docs">${r.docs.map(docRow).join("")}</div>`
-          : `<div class="empty">${st.trash ? "Papierkorb ist leer" : st.q || st.cat || st.year ? "Nichts gefunden" : "Noch keine Dokumente. Zieh Dateien hierher oder tippe auf „Hochladen“."}</div>`;
+          : `<div class="empty">${st.trash ? "Papierkorb ist leer" : st.q || st.cat || st.year ? "Nichts gefunden" : "Noch keine Dokumente"}</div>`;
         $("#dList").querySelectorAll("[data-doc]").forEach(b => b.onclick = () => docDrawer(r.docs.find(d => d.id === b.dataset.doc), load));
       } catch (e) { $("#dList").innerHTML = err(e); }
     };
     let t = 0; $("#dq").oninput = () => { clearTimeout(t); t = setTimeout(() => { st.q = $("#dq").value.trim(); load(); }, 300); };
     $("#dYear").onchange = () => { st.year = $("#dYear").value; load(); };
     $("#dTrash").onclick = () => { st.trash = !st.trash; $("#dTrash").setAttribute("aria-pressed", st.trash); load(); };
-    $("#dUp").onclick = () => $("#dFile").click(); $("#dFile").onchange = () => { uploadSheet([...$("#dFile").files], load); $("#dFile").value = ""; };
+    $("#dUp").onclick = $("#dZone").onclick = () => $("#dFile").click(); $("#dFile").onchange = () => { uploadSheet([...$("#dFile").files], load); $("#dFile").value = ""; };
     const dz = $("#dDrop"); let n = 0;
     dz.ondragenter = e => { e.preventDefault(); n++; dz.classList.add("over"); }; dz.ondragover = e => e.preventDefault();
     dz.ondragleave = () => { if (--n <= 0) { n = 0; dz.classList.remove("over"); } };
@@ -175,6 +187,8 @@ const VIEWS = {
 // ---------- Website: Diagramm, Schritte, Top-Listen ----------
 const STEPS = { pageview: "Seite geöffnet", photo: "Foto geladen", scan: "Scan gestartet", motif: "Motiv geladen", tattoo: "Tattoo gestochen", flash_save: "Flash gespeichert",
   share: "Link geteilt", print: "Drucken geöffnet", account_open: "Anmelden geöffnet", login: "Angemeldet", limit: "Gratis-Limit erreicht", waitlist_join: "Warteliste" };
+const PAGES = { "/": "Startseite / App", "/privacy": "Datenschutz", "/impressum": "Impressum", "/f/…": "Geteilte Links", "/share": "Geteilte Links" };
+const pageName = k => PAGES[k] ? `${PAGES[k]} (${k})` : k;
 const REGION = (() => { try { return new Intl.DisplayNames(["de"], { type: "region" }); } catch { return null; } })();
 const LANG = (() => { try { return new Intl.DisplayNames(["de"], { type: "language" }); } catch { return null; } })();
 const nice = { country: k => { try { return REGION?.of(k.toUpperCase()) || k; } catch { return k; } }, lang: k => { try { return LANG?.of(k) || k; } catch { return k; } } };
@@ -194,7 +208,7 @@ function siteHTML(r) {
     <div class="kpis">${stat("Besucher", r.visitors)}${stat("Seitenaufrufe", r.views)}${stat("Aufrufe pro Besucher", r.visitors ? (r.views / r.visitors).toLocaleString("de-DE", { maximumFractionDigits: 1 }) : "–")}${stat("Gerade online", r.live, r.live ? "active" : "")}</div>
     ${r.days === 1 ? funnel : `<div class="grid2 wide-l stretch">${chart}${funnel}</div>`}
     <div class="grid3 stretch">${list("Herkunft", t.ref.map(x => ({ ...x, k: x.k })))}${list("Länder", t.country, nice.country)}${list("Geräte", t.device)}
-      ${list("Seiten", t.path)}${list("Browser", t.browser)}${list("Systeme", t.os)}${t.src.length ? list("Kampagnen (utm_source)", t.src) : ""}${list("Sprachen", t.lang, nice.lang)}</div>
+      ${r.path ? "" : list("Seiten", t.path, pageName)}${list("Browser", t.browser)}${list("Systeme", t.os)}${t.src.length ? list("Kampagnen (utm_source)", t.src) : ""}${list("Sprachen", t.lang, nice.lang)}</div>
     <p class="hint">Gezählt ohne Cookies: ein Besucher pro Tag und Gerät. Wer „Do Not Track“ eingeschaltet hat, wird nicht gezählt.</p></div>`;
 }
 let tipEl = null;
@@ -269,18 +283,19 @@ async function userPage(id) {
   };
 }
 
-// Punktraster: 3 Monate, je Monat 5 Reihen; jeder Tag ist eine Spalte, die von unten so weit leuchtet, wie es Anmeldungen gab
+// Punkt-Spur wie „Top Contributors“: je Monat eine Zeile, ein Feld pro Tag; leuchtet grün, je mehr Anmeldungen desto heller
 function dotMonths(daily) {
-  const now = new Date(), max = Math.max(1, ...Object.values(daily)), k = max > 5 ? 5 / max : 1, today = now.toISOString().slice(0, 10);
-  return [2, 1, 0].map(back => {
+  const now = new Date(), max = Math.max(1, ...Object.values(daily)), today = now.toISOString().slice(0, 10);
+  const head = `<div class="trk head"><span></span><div class="trk-d">${Array.from({ length: 31 }, (_, i) => `<em>${[0, 7, 14, 21, 28].includes(i) ? i + 1 : ""}</em>`).join("")}</div><span></span></div>`;
+  return head + [2, 1, 0].map(back => {
     const m = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - back, 1)), days = new Date(Date.UTC(m.getUTCFullYear(), m.getUTCMonth() + 1, 0)).getUTCDate();
-    let sum = 0; const cols = Array.from({ length: 31 }, (_, i) => {
-      if (i >= days) return `<span class="off"></span>`;
+    let sum = 0; const cells = Array.from({ length: 31 }, (_, i) => {
+      if (i >= days) return `<i class="off"></i>`;
       const key = new Date(Date.UTC(m.getUTCFullYear(), m.getUTCMonth(), i + 1)).toISOString().slice(0, 10), n = daily[key] || 0; sum += n;
-      const lit = n ? Math.max(1, Math.round(n * k)) : 0;
-      return `<span class="${key > today ? "fut" : ""}" data-tip="${day(key)} · ${num(n)} ${n === 1 ? "Anmeldung" : "Anmeldungen"}">${[5, 4, 3, 2, 1].map(r => `<i${r <= lit ? ' class="on"' : ""}></i>`).join("")}</span>`;
+      const lvl = n ? Math.min(3, 1 + Math.floor((n / max) * 2.999)) : 0;
+      return `<i class="${lvl ? "on l" + lvl : key > today ? "fut" : ""}" data-tip="${day(key)} · ${num(n)} ${n === 1 ? "Anmeldung" : "Anmeldungen"}"></i>`;
     }).join("");
-    return `<div class="dots-month"><div class="dots-head"><span>${m.toLocaleDateString("de-DE", { month: "long", year: "numeric", timeZone: "UTC" })}</span><b>${num(sum)}</b></div><div class="dots">${cols}</div></div>`;
+    return `<div class="trk"><span>${m.toLocaleDateString("de-DE", { month: "long", year: "numeric", timeZone: "UTC" })}</span><div class="trk-d">${cells}</div><b>${num(sum)} ${sum === 1 ? "Anmeldung" : "Anmeldungen"}</b></div>`;
   }).join("");
 }
 const auditList = list => list?.length ? `<dl class="info">${list.map(a => `<div><dt>${esc(ACTIONS[a.action] || a.action)}<br><span class="hint">${date(a.created_at)}</span></dt><dd class="muted" style="max-width:60%">${auditText(a)}</dd></div>`).join("")}</dl>` : `<div class="empty">Noch keine Einträge</div>`;
