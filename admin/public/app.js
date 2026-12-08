@@ -27,14 +27,13 @@ function confirmBox(title, text, ok = "Bestätigen", danger = false) {
     document.body.append(bg); bg.querySelector("[data-y]").focus();
   });
 }
-const setupHint = () => ME && (!ME.supabase || !ME.stripe) ? `<div class="banner">${!ME.supabase ? "Supabase ist noch nicht verbunden (Secret SUPABASE_SERVICE_KEY). " : ""}${!ME.stripe ? "Stripe ist noch nicht verbunden (Secret STRIPE_SECRET_KEY). " : ""}Anleitung: docs/admin-setup.md</div>` : "";
+const setupHint = () => ""; // Verbindungsstatus steht unten in der Seitenleiste
 
 // ---------- Ansichten ----------
 const VIEWS = {
   async home() {
-    const name = (ME?.email || "").split("@")[0], hi = name && !/^(studio|admin|info|hallo)$/i.test(name) ? `Hallo, ${esc(name[0].toUpperCase() + name.slice(1))}` : "Hallo";
-    main.innerHTML = `<div class="head"><div><p class="hello">${hi}</p><h1>Wie es Stencit gerade geht</h1></div></div>${setupHint()}<div class="kpis" id="kpis"></div>
-      <div class="grid2"><div class="card"><div><h2>Neue Nutzer</h2><p class="sub">Jeder Punkt ist ein Tag, je heller, desto mehr Anmeldungen</p></div><div id="dots"><div class="empty">Lädt …</div></div></div>
+    main.innerHTML = `<div class="head"><div><h1>Übersicht</h1></div></div>${setupHint()}<div class="kpis" id="kpis"></div>
+      <div class="grid2"><div class="card"><h2>Neue Nutzer</h2><div id="dots"><div class="empty">Lädt …</div></div></div>
       <div class="card"><h2>Letzte Änderungen</h2><div id="last"></div></div></div>`;
     try {
       const s = await api("/api/stats");
@@ -46,7 +45,7 @@ const VIEWS = {
   },
 
   async users() {
-    main.innerHTML = `<div class="head"><div><h1>Nutzer</h1><p>Suchen, Credits vergeben, Unlimited freischalten</p></div>
+    main.innerHTML = `<div class="head"><div><h1>Nutzer</h1></div>
       <input class="input" id="q" placeholder="E-Mail, Name oder ID" style="width:min(340px,100%)" autocomplete="off"></div>${setupHint()}
       <div class="card"><div id="list"><div class="empty">Lädt …</div></div></div>`;
     let t = 0; const load = async () => {
@@ -61,15 +60,14 @@ const VIEWS = {
   },
 
   async packages() {
-    main.innerHTML = `<div class="head"><div><h1>Credits &amp; Pakete</h1><p>Pakete in Stripe anlegen und mit Credits verknüpfen</p></div><span class="tag ${ME?.mode === "live" ? "bad" : "warn"}">${ME?.stripe ? (ME.mode === "live" ? "Stripe Live" : "Stripe Testmodus") : "Stripe nicht verbunden"}</span></div>${setupHint()}
+    main.innerHTML = `<div class="head"><div><h1>Credits &amp; Pakete</h1></div><span class="tag ${ME?.mode === "live" ? "bad" : "warn"}">${ME?.stripe ? (ME.mode === "live" ? "Stripe Live" : "Stripe Testmodus") : "Stripe nicht verbunden"}</span></div>${setupHint()}
       <div class="card"><h2>Aktive Pakete</h2><div id="pk"><div class="empty">Lädt …</div></div></div>
       <div class="card"><h2>Neues Paket</h2>
         <div class="row" style="align-items:end">
           <div class="field" style="flex:2;min-width:180px"><label>Name (sieht der Kunde)</label><input class="input" id="pName" placeholder="10 Credits"></div>
           <div class="field"><label>Credits</label><input class="input" id="pCredits" type="number" min="1" max="1000" value="10" style="width:110px"></div>
           <div class="field"><label>Endpreis in €</label><input class="input" id="pAmount" type="number" min=".5" step=".01" value="4.99" style="width:140px"></div>
-          <button class="btn primary" id="pCreate">Anlegen</button></div>
-        <p class="hint">Das Paket wird als Produkt mit Preis in Stripe angelegt. Die Zahl der Credits steht in den Metadaten (stencit_credits), daran erkennt die App nach dem Kauf, wie viele Credits sie gutschreibt.</p></div>`;
+          <button class="btn primary" id="pCreate">Anlegen</button></div></div>`;
     const load = async () => { try { const { packages } = await api("/api/stripe/packages");
       $("#pk").innerHTML = packages.length ? `<table><thead><tr><th>Name</th><th>Credits</th><th>Preis</th><th class="hide-sm">Pro Credit</th><th class="hide-sm">Stripe-ID</th><th></th></tr></thead><tbody>${packages.map(x => `
         <tr><td>${esc(x.name)}</td><td class="num">${x.credits}</td><td class="num">${eur(x.price?.amount, x.price?.currency)}</td><td class="num hide-sm muted">${x.price ? eur(Math.round(x.price.amount / x.credits)) : "–"}</td><td class="hide-sm muted">${esc(x.id)}</td><td style="text-align:right"><button class="btn danger" data-arch="${esc(x.id)}" data-name="${esc(x.name)}">Archivieren</button></td></tr>`).join("")}</tbody></table>`
@@ -87,7 +85,7 @@ const VIEWS = {
   },
 
   async payments() {
-    main.innerHTML = `<div class="head"><div><h1>Zahlungen</h1><p>Die letzten Käufe aus Stripe</p></div></div>${setupHint()}<div class="card"><div id="pay"><div class="empty">Lädt …</div></div></div>`;
+    main.innerHTML = `<div class="head"><div><h1>Zahlungen</h1></div></div>${setupHint()}<div class="card"><div id="pay"><div class="empty">Lädt …</div></div></div>`;
     try { const { payments } = await api("/api/stripe/payments");
       $("#pay").innerHTML = payments.length ? `<table><thead><tr><th>Datum</th><th>E-Mail</th><th>Betrag</th><th>Status</th></tr></thead><tbody>${payments.map(x => `
         <tr><td class="muted">${date(x.created)}</td><td>${esc(x.email || "–")}</td><td class="num">${eur(x.amount, x.currency)}</td><td>${x.status === "paid" ? '<span class="tag ok">bezahlt</span>' : `<span class="tag">${esc(x.status)}</span>`}</td></tr>`).join("")}</tbody></table>`
@@ -97,14 +95,13 @@ const VIEWS = {
 
   async docs() {
     const st = { cat: "", year: "", q: "", trash: false };
-    main.innerHTML = `<div class="head"><div><h1>Dokumente</h1><p>Alles Wichtige zu Stencit an einem Ort: Gewerbe, Finanzamt, Bank, Verträge, Belege</p></div>
+    main.innerHTML = `<div class="head"><div><h1>Dokumente</h1></div>
       <div class="row"><input class="input" id="dq" placeholder="Suchen: Titel, Notiz, Stichwort" style="width:min(300px,100%)" autocomplete="off">
       <button class="btn primary" id="dUp">Hochladen</button><input type="file" id="dFile" multiple accept="application/pdf,image/jpeg,image/png,image/webp" hidden></div></div>${setupHint()}
       <div class="row" style="justify-content:space-between"><div class="chips" id="dCats"></div>
         <div class="row"><select class="input" id="dYear" style="height:34px;border-radius:var(--r-in)"><option value="">Alle Jahre</option></select>
         <button class="chip" id="dTrash" aria-pressed="false">Papierkorb</button></div></div>
-      <div class="card drop" id="dDrop"><div id="dList"><div class="empty">Lädt …</div></div>
-        <p class="hint">Dateien einfach hierher ziehen. PDF, JPG, PNG oder WebP bis 25 MB. Kategorie und Datum werden aus dem Dateinamen erkannt (z. B. „2026-11-24 Finanzamt Steuernummer.pdf“).</p></div>`;
+      <div class="card drop" id="dDrop"><div id="dList"><div class="empty">Lädt …</div></div></div>`;
     const load = async () => {
       const qs = new URLSearchParams({ q: st.q, cat: st.cat, year: st.year, trash: st.trash ? "1" : "" });
       try { const r = await api("/api/docs?" + qs);
@@ -129,7 +126,7 @@ const VIEWS = {
   },
 
   async audit() {
-    main.innerHTML = `<div class="head"><div><h1>Protokoll</h1><p>Jede Änderung im Admin Center. Einträge lassen sich nicht ändern oder löschen.</p></div></div><div class="card"><div id="au"><div class="empty">Lädt …</div></div></div>`;
+    main.innerHTML = `<div class="head"><div><h1>Protokoll</h1></div></div><div class="card"><div id="au"><div class="empty">Lädt …</div></div></div>`;
     try { const { audit } = await api("/api/audit"); $("#au").innerHTML = auditTable(audit); } catch (e) { $("#au").innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
   },
 };
@@ -273,7 +270,6 @@ async function userDrawer(id) {
 // ---------- Start ----------
 function go(view) {
   document.querySelectorAll("nav [data-view]").forEach(b => b.dataset.view === view ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
-  const b = document.querySelector(`nav [data-view="${view}"]`); $("#crumb").innerHTML = b ? b.innerHTML : "";
   location.hash = view; VIEWS[view](); }
 document.querySelectorAll("nav [data-view]").forEach(b => b.onclick = () => go(b.dataset.view));
 (async () => {
