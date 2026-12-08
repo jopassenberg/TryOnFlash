@@ -92,7 +92,7 @@
   #view { display: block; position: relative; }
   #overlay { position: absolute; pointer-events: none; }
   #cam { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: oklch(15% .003 75); }
-  #cam.mirror, #camView.mirror { transform: scaleX(-1); }
+  #cam.mirror { transform: scaleX(-1); }
   /* Sichtbar ist nur die Zeichenfläche: iOS kann darüber kein Play/Pause-Symbol legen. Das Video läuft unsichtbar darunter. */
   #camView { position: absolute; inset: 0; width: 100%; height: 100%; display: block; background: oklch(15% .003 75); pointer-events: none; }
   #cam:has(~ #camView:not([hidden])) { opacity: 0; }
@@ -642,6 +642,11 @@
   @keyframes loader-dot { 0% { opacity: 1; } 45%, 100% { opacity: .22; } }
   .scan-dim { position: absolute; inset: 0; z-index: 2; background: oklch(0% 0 0 / .2); opacity: 0; pointer-events: none; transition: opacity .5s var(--ease-out); }
   .scan-dim.on { opacity: 1; }
+  /* Scan abbrechen: klein und unaufdringlich unten in der Karte, nur während der Analyse */
+  .scan-stop { position: absolute; z-index: 8; left: 50%; bottom: 18px; translate: -50% 0; height: 32px; padding: 0 14px; border: 0; border-radius: 999px; corner-shape: round;
+    font: inherit; font-size: 13px; color: #fff; background: oklch(100% 0 0 / .14); -webkit-backdrop-filter: blur(20px) saturate(1.4); backdrop-filter: blur(20px) saturate(1.4);
+    cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background-color .2s; }
+  .scan-stop:hover { background: oklch(100% 0 0 / .22); }
   @media (prefers-reduced-motion: reduce) { .siri i::before, .siri .band, .loader i, .loader b { animation: none; } }
 
 
@@ -1103,6 +1108,7 @@
   </header>
   <main class="card">
     <div class="scan-dim" id="scanDim"></div>
+    <button class="scan-stop" id="scanStop" hidden>Abbrechen</button>
     <div class="siri" id="siri" hidden><i class="haze"></i><i class="wide"></i><i class="band"></i><i class="ring"></i></div>
     <div class="stage" id="stage">
       <div class="drop" id="drop"><img alt="" id="tryImg" hidden></div>
@@ -1473,7 +1479,7 @@ async function openCam() {
   try { localStorage.setItem(CAM_OK, "1"); } catch {}
   $("#drop").hidden = true;
   const v = $("#cam"); v.srcObject = camStream; v.classList.toggle("mirror", camFacing === "user"); v.hidden = false; // Frontkamera: Vorschau wie ein Spiegel (wie beim Selfie)
-  $("#camView").classList.toggle("mirror", camFacing === "user"); camDrawStart();
+  camMirror = camFacing === "user"; camDrawStart(); // gespiegelt wird beim Zeichnen, erst mit dem ersten Bild der neuen Kamera
   v.play().catch(() => {}); status(""); applyFlash();
   setTimeout(() => { if (camStream) warmDepth().catch(e => console.warn("depth warm-up", e)); }, 1200); // Scan später sofort startklar
   // iOS hält das Kamerabild manchmal an (App gewechselt, Stromsparen): sofort weiterlaufen lassen statt Pause-Knopf
@@ -1515,7 +1521,7 @@ function closeCam() {
   $("#camView").hidden = true; camDrawOn = false; camGen++;
 }
 // Kamerabild auf die Zeichenfläche: jedes neue Videobild wird wie „object-fit: cover“ hineingezeichnet
-let camDrawOn = false, camGen = 0;
+let camDrawOn = false, camGen = 0, camMirror = false;
 function camDrawStart() {
   const v = $("#cam"), c = $("#camView"), g = c.getContext("2d");
   if (camDrawOn) return; camDrawOn = true; const gen = ++camGen;
@@ -1528,7 +1534,7 @@ function camDrawStart() {
       const r = c.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1), W = Math.round(r.width * dpr) || vw, H = Math.round(r.height * dpr) || vh;
       if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
       const k = Math.max(W / vw, H / vh), sw = W / k, sh = H / k;
-      g.drawImage(v, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, W, H);
+      g.setTransform(camMirror ? -1 : 1, 0, 0, 1, camMirror ? W : 0, 0); g.drawImage(v, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, W, H); g.setTransform(1, 0, 0, 1, 0, 0);
       c.hidden = false;
     }
     next(draw);
@@ -1709,11 +1715,15 @@ async function bodyLandmarks() {
 // Status in der Insel Schritt für Schritt: jeder Text bleibt kurz stehen, damit man ihn lesen kann,
 // und vor dem nächsten schweren Rechenschritt bekommt die Seite einen Frame zum Zeichnen.
 let sayAt = 0;
-async function say(text, min = 320) {
+async function sayStep(text, min = 320) {
   const wait = sayAt + min - performance.now(); if (wait > 0) await new Promise(r => setTimeout(r, wait));
   status(text); sayAt = performance.now(); await frame();
 }
+// Abbrechen: der laufende Scan gilt nicht mehr; er bricht an der nächsten Stufe ab, Ergebnisse werden verworfen
+let scanGen = 0; const ABORT = new Error("abgebrochen");
+$("#scanStop").onclick = () => { scanGen++; ss.set("stencit-busy", null); scanStop(); backToStart(); status("Scan abgebrochen", "ok"); };
 async function analyse() {
+  const gen = ++scanGen, live = () => { if (gen !== scanGen) throw ABORT; }, say = async (t, m) => { live(); await sayStep(t, m); live(); };
   setStep(2); scanStart(); track("scan"); const mark = st => ss.set("stencit-busy", st); mark("Modelle laden");
   let stage = "Modell laden"; // named in the error message, so a failure points at its step
   try {
@@ -1723,7 +1733,8 @@ async function analyse() {
     await say("Sucht die Hautfläche …"); mark("Haut-Modell"); stage = "Haut erkennen";
     const sm = await segment().catch(e => (console.warn("segment", e), null)); S.seg = sm; S.skin = sm ? skinMask(sm) : null;
     if (!S.skin || coverage(S.skin) < 0.03) {
-      if (!(await lowSkinAsk())) { scanStop(); ss.set("stencit-busy", null); backToStart(); return; }
+      const go = await lowSkinAsk(); live();
+      if (!go) { scanStop(); ss.set("stencit-busy", null); backToStart(); return; }
       await say("Sucht die Haut über die Tiefe …");
     }
     stage = "Modell laden";
@@ -1747,7 +1758,7 @@ async function analyse() {
     await say("Erstellt das 3D-Modell …"); buildGeometry();
     await say("Spannt das Gitter auf …"); buildMesh();
     stage = "Maßstab"; await say("Misst die Größe …"); S.scale = computeScale(S.body);
-    mark("Scan-Ende"); await say("Fast fertig …"); await scanFinish();
+    mark("Scan-Ende"); await say("Fast fertig …"); await scanFinish(); live();
     S.anchor = { x: S.armCenter.x, y: S.armCenter.y }; S.rot = S.axis * 180 / Math.PI - 90;
     depthCanvas = null; skinViewCanvas = null; SKE.regions = null; // Ansichten mit dem fertigen Ergebnis neu aufbauen
     S.view = "photo"; syncViews(); setStep(3); redraw();
@@ -1756,6 +1767,7 @@ async function analyse() {
     else if (!usePending() && !S.motif) status("Motiv hinzufügen", "ok");
     setTimeout(() => mark(null), 4000); // das erste Rendern des Motivs gehört noch dazu
   } catch (e) {
+    if (e === ABORT) return; // abgebrochen: schon aufgeräumt
     ss.set("stencit-busy", null); console.error(e); scanStop();
     const m = String(e?.message || e);
     status(/Kein Arm/.test(m) ? m : `${stage}: ` + (/fetch|network|Failed to load|Load failed/i.test(m) ? "Download fehlgeschlagen" :
@@ -2100,9 +2112,9 @@ function skinAt(x, y) {
 // Once the depth map exists, a faint point cloud rises over the photo; when the 3D model is ready the
 // lit mesh grows outwards from the arm, then everything fades out.
 let scanRaf = 0, scanT0 = 0, scanDone = null;
-function scanStart() { siriOn(true); scanT0 = performance.now(); cancelAnimationFrame(scanRaf); const loop = t => { if (drawScan(t)) scanRaf = requestAnimationFrame(loop); }; scanRaf = requestAnimationFrame(loop); }
-function scanStop() { siriOn(false); cancelAnimationFrame(scanRaf); scanDone = null; octx.clearRect(0, 0, overlay.width, overlay.height); }
-function scanFinish() { $("#loader").classList.remove("on"); return new Promise(r => { scanDone = { t0: performance.now(), r }; }); }
+function scanStart() { siriOn(true); $("#scanStop").hidden = false; scanT0 = performance.now(); cancelAnimationFrame(scanRaf); const loop = t => { if (drawScan(t)) scanRaf = requestAnimationFrame(loop); }; scanRaf = requestAnimationFrame(loop); }
+function scanStop() { siriOn(false); $("#scanStop").hidden = true; cancelAnimationFrame(scanRaf); scanDone = null; octx.clearRect(0, 0, overlay.width, overlay.height); }
+function scanFinish() { $("#loader").classList.remove("on"); $("#scanStop").hidden = true; return new Promise(r => { scanDone = { t0: performance.now(), r }; }); }
 const ease = p => 1 - (1 - clamp(p, 0, 1)) ** 3;
 // Scan-Bild, dezent: keine Punktwolke und kein Gitter mehr. Sobald die Haut erkannt ist, liegt sie als
 // zarter heller Schleier mit feiner Kante über dem Foto, ein weiches Licht streicht einmal darüber. So sieht
@@ -3689,9 +3701,9 @@ async function stechen() {
 }
 async function stechenRun() {
   setStep(4); drawGizmo(); sayAt = 0;
-  await say("Mischt die Tinte …"); prepareInk();
-  await say("Legt die Linien an …"); const res = composeInk();
-  await say("Wird gestochen …"); await needleReveal(res, S.inkBox);
+  await sayStep("Mischt die Tinte …"); prepareInk();
+  await sayStep("Legt die Linien an …"); const res = composeInk();
+  await sayStep("Wird gestochen …"); await needleReveal(res, S.inkBox);
   S.local = S.inked = res;
   S.summary = summarise(); infoKey = ""; setInfo(false); updateInfo();
   status(""); redraw(); updateInfo(); track("tattoo");
@@ -4528,7 +4540,9 @@ let noDefault = false; // × am Start-Stencil: in dieser Sitzung nicht wiederbri
 // Liegt nur in IndexedDB auf dem Gerät (wie die Flashes), verlässt es nie. „Neues Foto“ oder Daten löschen räumt es weg.
 const blobBuf = async c => { const b = await toBlob(c, c === S.photo ? "image/jpeg" : "image/png", .9); return { buf: await b.arrayBuffer(), type: b.type }; };
 let sesQ = Promise.resolve();
+const SESSION_KEEP = false; // Sitzung über Neuladen hinweg merken: aus (Nutzerwunsch 08.12.2026: nach Neuladen nicht automatisch neu scannen)
 function sessionSave(part) { // Teile ergänzen: { photo?, motif?, place? }
+  if (!SESSION_KEEP) return;
   sesQ = sesQ.then(async () => {
     const cur = (await idb("handoff", "readonly", st => st.get("session")).catch(() => null)) || {};
     const next = { ...cur };
@@ -4570,10 +4584,8 @@ function usePending() { // nach der Analyse aufgerufen
     const blob = h?.buf ? new Blob([h.buf], { type: h.type || "image/png" }) : h?.blob;
     if (blob) await tryFlash(blob, h.name);
   } catch (e) { console.warn("handoff", e); }
-  let ses = null;
-  if (!pendingFlash) { try { ses = await idb("handoff", "readonly", st => st.get("session")); } catch {}
-    if (CRASHED && ses) { sessionClear(); ses = null; } } // nach einem Absturz nicht wieder dasselbe laden
-  if (ses?.photo) { S.pendingSession = ses; if (location.hash !== "#flashes") return sessionStart(); setTab("flashes"); return; }
+  // Neuladen startet frisch mit der Kamera: kein altes Foto, kein automatischer neuer Scan (alte gemerkte Sitzung wegräumen)
+  sessionClear();
   if (!pendingFlash && !noDefault && !S.motif) { pendingFlash = await cachedLogo(); pendingFlash.__demo = true; showTry(pendingFlash, "Stencit"); } // Start-Stencil
   if (location.hash === "#flashes" && !pendingFlash?.__fromLink) setTab("flashes"); // nach dem Neuladen wieder in den Flashes
   else if (S.step === 1 && !S.photo) await showStart(); // Start: Kamera-Oberfläche, ggf. Kamera direkt
