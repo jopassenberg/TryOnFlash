@@ -1035,6 +1035,22 @@
   .ps-reset { color: var(--text-2); } .ps-prev { background: oklch(97.3% .002 75); }
   /* Laufzeit-Slider bleibt wie vorher: dunkle Spur mit Logo-Knopf und rotem Schein */
   .ttl-head { color: var(--ink); } .ttl-track { background: var(--frame); } .ttl-track:focus-visible { box-shadow: 0 0 0 2px oklch(19% .003 75 / .35); }
+
+  /* ===================== Upload in Schritten (Dez 2026) =====================
+     1 Freistellen (automatisch, Vorher/Nachher) · 2 Feinschliff (Antippen, Radieren, Wiederherstellen) · 3 Stil */
+  .cut-head { display: grid; grid-template-columns: 36px 1fr 36px; align-items: center; gap: 8px; padding: 2px 2px 0; }
+  .cut-titles { display: grid; justify-items: center; gap: 6px; } .cut-title { font-size: 16px; }
+  .cut-steps { display: flex; gap: 5px; } .cut-steps i { width: 20px; height: 4px; border-radius: 2px; background: oklch(19% .003 75 / .12); transition: width .4s var(--ease-out), background-color .3s; }
+  .cut-steps i.on { width: 32px; background: var(--ink); } .cut-steps i.done { background: oklch(19% .003 75 / .45); }
+  .cut-busy { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; color: var(--ink); font-size: 14px;
+    background: linear-gradient(100deg, transparent 30%, oklch(100% 0 0 / .55) 50%, transparent 70%) 0 0 / 250% 100%; animation: cutsh 1.1s linear infinite; }
+  .cut-busy span { padding: 8px 14px; border-radius: 12px; background: #fff; box-shadow: 0 4px 16px oklch(0% 0 0 / .08); }
+  @keyframes cutsh { to { background-position: -150% 0; } }
+  .cut-ba { justify-self: center; width: min(320px, 100%); display: grid; grid-template-columns: 1fr 1fr; }
+  #cut[data-step="1"] #cutAdj, #cut[data-step="1"] #cutBg, #cut[data-step="1"] .panel .group:first-child, #cut[data-step="1"] #cutNote, #cut[data-step="1"] .cuttools,
+  #cut[data-step="2"] #cutAdj, #cut[data-step="2"] #cutBg, #cut[data-step="2"] #cutBA,
+  #cut[data-step="3"] .panel .group:first-child, #cut[data-step="3"] #cutNote, #cut[data-step="3"] #cutBA, #cut[data-step="3"] .cuttools { display: none !important; }
+  #cut[data-step="1"] .cutstage .status { display: none; }
 </style>
 <style id="pageSize">@page { size: 210mm 297mm; margin: 0; }</style>
 </head>
@@ -1162,15 +1178,23 @@
 
   <div class="cut" id="cut" hidden>
     <div class="cutbox">
+      <!-- Kopf: zurück, Titel des Schritts, Fortschritt, schließen -->
+      <div class="cut-head">
+        <button class="ib-dark" id="cutBack" aria-label="Zurück"><svg class="ic" aria-hidden="true"><use href="#i-arrow--left"/></svg></button>
+        <div class="cut-titles"><div class="cut-title" id="cutTitle">Freistellen</div><div class="cut-steps" id="cutSteps"><i></i><i></i><i></i></div></div>
+        <button class="ib-dark" id="cutClose" aria-label="Schließen"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
+      </div>
       <div class="cutstage" id="cutStage">
         <canvas id="cutCanvas"></canvas>
+        <div class="cut-busy" id="cutBusy" hidden><span>Hintergrund wird entfernt …</span></div>
                 <div class="status" data-s="ok"><span class="dot"></span><span id="cutHint">Tattoo umfahren</span></div>
         <div class="cuttools">
           <button class="btn icon" id="cutUndo" title="Rückgängig" aria-label="Rückgängig"><svg class="ic" aria-hidden="true"><use href="#i-undo"/></svg></button>
           <button class="btn icon" id="cutFit" title="Einpassen" aria-label="Einpassen"><svg class="ic" aria-hidden="true"><use href="#i-center-to-fit"/></svg></button>
         </div>
       </div>
-      <!-- Schnellansicht nach dem Hochladen: das automatisch ausgeschnittene Motiv, darunter Anpassen / Übernehmen -->
+      <!-- Schritt 1: Vorher/Nachher vergleichen -->
+      <div class="seg cut-ba" id="cutBA" role="group" aria-label="Vergleich"><button data-ba="0" aria-pressed="false">Vorher</button><button data-ba="1" aria-pressed="true">Nachher</button></div>
       <!-- Hintergrund: zwei Bilder statt Schalter, damit man sieht, was passiert -->
       <button class="sw cut-bg" id="cutBg" role="switch" aria-checked="true"><span class="t">Hintergrund entfernen<small>Papier oder Haut um das Motiv wird durchsichtig</small></span><span class="track"></span></button>
       <!-- Stil: jede Option zeigt sofort, wie das Motiv damit aussieht -->
@@ -1185,9 +1209,9 @@
       <div class="panel">
         <div class="group">
           <div class="seg" id="cutTools">
-            <button data-tool="lasso" aria-pressed="true"><svg class="ic" aria-hidden="true"><use href="#i-lasso"/></svg>Lasso</button>
-            <button data-tool="erase" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-erase"/></svg>Entfernen</button>
-            <button data-tool="paint" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-paint-brush"/></svg>Zurückholen</button>
+            <button data-tool="tap" aria-pressed="true"><svg class="ic" aria-hidden="true"><use href="#i-select"/></svg>Antippen</button>
+            <button data-tool="erase" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-erase"/></svg>Radieren</button>
+            <button data-tool="paint" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-paint-brush"/></svg>Wiederherstellen</button>
           </div>
           <button class="btn soft icon cut-undo" id="cutUndo2" title="Rückgängig" aria-label="Rückgängig" disabled><svg class="ic" aria-hidden="true"><use href="#i-undo"/></svg></button>
           <div class="adj brush" id="cutSizeWrap" data-min="3" data-max="100" data-def="28" hidden><span>Pinsel</span><button class="adj-v" tabindex="-1">28</button><input type="range" min="3" max="100" value="28" aria-label="Pinselgröße"></div>
@@ -2366,8 +2390,9 @@ $("#motifInput").onchange = e => { e.target.files[0] && loadMotif(e.target.files
 const cutC = $("#cutCanvas"), cutG = cutC.getContext("2d"), cutStage = $("#cutStage");
 const CUT = { img: null, ink: null, mask: null, hasMask: false, comp: null, dirty: true, bg: true, opaque: true, tool: "lasso",
   size: 28, protectOn: true, zoom: 1, px: 0, py: 0, fit: 1, hist: [], path: null, drawing: false, last: null, hover: null, raf: 0, ptrs: new Map(), pinch: null };
-const HINT = { lasso: "Lasso: ums Motiv fahren", erase: "Entfernen: rot = wird entfernt", paint: "Zurückholen: über Rotes malen" };
+const HINT = { lasso: "Lasso: ums Motiv fahren", tap: "Teil antippen: weg oder zurück", erase: "Radieren: rot = wird entfernt", paint: "Wiederherstellen: über Rotes malen" };
 const TOOL_NOTE = {
+  tap: "<b>Antippen</b> Tippe auf einen Teil, der nicht zum Motiv gehört, etwa ein Datum, einen Fleck oder eine Notiz. Er wird rot und verschwindet. Nochmal tippen holt ihn zurück.",
   lasso: "<b>Lasso</b> Mit dem Finger einmal ums Motiv fahren. Alles innerhalb bleibt, der Rest wird ausgeblendet.",
   erase: "<b>Entfernen</b> Über alles wischen, was nicht zum Motiv gehört. Entferntes wird rot. Mit <b>Nur Hintergrund</b> bleiben Linien und Farbe stehen, auch wenn du drüberwischst, nur Papier und Hintergrund gehen weg. Ausgeschaltet wird alles unter dem Pinsel entfernt.",
   paint: "<b>Zurückholen</b> Über rote Stellen malen, die doch zum Motiv gehören. Sie werden wieder normal." };
@@ -2394,7 +2419,8 @@ function openCut(c, opts = {}) {
   $("#cutBg").hidden = !CUT.opaque; setBg(CUT.bg);
   CUT.quick = false; $("#cut").classList.remove("quick"); showAdj();
   lookThumbs(); undoState();
-  const hint = $("#cutHint").textContent; $("#cut").hidden = false; setTool("lasso"); if (CUT.hasMask) $("#cutHint").textContent = hint; fitCut();
+  $("#cut").hidden = false; CUT.okLabel = opts.okLabel || "Übernehmen"; CUT.parts = null; fitCut();
+  CUT.minStep = opts.restore || !CUT.opaque ? 2 : 1; cutStep(CUT.minStep);
   cancelAnimationFrame(CUT.raf);
   const loop = t => { if ($("#cut").hidden) return; drawCut(t); CUT.raf = requestAnimationFrame(loop); };
   CUT.raf = requestAnimationFrame(loop);
@@ -2404,9 +2430,10 @@ function isOpaque(c) { const d = c.getContext("2d").getImageData(0, 0, c.width, 
 const trace = (g, P, dx = 0, dy = 0) => { g.moveTo(P[0].x - dx, P[0].y - dy); for (let i = 1; i < P.length; i++) g.lineTo(P[i].x - dx, P[i].y - dy); };
 function setTool(t) {
   CUT.tool = t; document.querySelectorAll("#cutTools button").forEach(b => b.setAttribute("aria-pressed", b.dataset.tool === t));
-  $("#cutSizeWrap").hidden = t === "lasso"; $("#cutProtect").hidden = t !== "erase"; $("#cutHint").textContent = HINT[t];
-  $("#cutNote").innerHTML = TOOL_NOTE[t] + (t === "lasso" ? "" : " Pinselgröße über den Regler, zoomen mit zwei Fingern.");
-  cutC.style.cursor = t === "lasso" ? "crosshair" : "none";
+  const brushy = t === "erase" || t === "paint";
+  $("#cutSizeWrap").hidden = !brushy; $("#cutProtect").hidden = t !== "erase"; $("#cutHint").textContent = HINT[t];
+  $("#cutNote").innerHTML = TOOL_NOTE[t] + (brushy ? " Pinselgröße über den Regler, zoomen mit zwei Fingern." : "");
+  cutC.style.cursor = t === "lasso" ? "crosshair" : t === "tap" ? "pointer" : "none";
 }
 // Was „Entfernen“ wegnimmt: an = nur Hintergrund (Linien und Farbe bleiben stehen), aus = alles unter dem Pinsel
 function setProtect(on) { CUT.protectOn = on; $("#cutProtect").setAttribute("aria-checked", on);
@@ -2630,10 +2657,12 @@ cutC.addEventListener("pointerdown", e => {
   CUT.client = { x: e.clientX, y: e.clientY }; CUT.touch = e.pointerType !== "mouse";
   CUT.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (CUT.ptrs.size >= 2) { // second finger: this is a zoom/pan, drop the stroke the first finger began
-    if (CUT.drawing && CUT.tool !== "lasso") undo();
+    if (CUT.drawing && CUT.tool !== "lasso" && CUT.tool !== "tap") undo(); CUT.tapAt = null;
     CUT.drawing = false; CUT.path = null; startPinchCut(); return;
   }
-  const p = cutPt(e); CUT.drawing = true;
+  const p = cutPt(e);
+  if (CUT.tool === "tap") { CUT.tapAt = { x: e.clientX, y: e.clientY, p }; return; } // Antippen: erst beim Loslassen
+  CUT.drawing = true;
   if (CUT.tool === "lasso") { CUT.path = [p]; return; }
   snapshot();
   if (!CUT.hasMask) { const mg = CUT.mask.getContext("2d"); mg.fillStyle = "#fff"; mg.fillRect(0, 0, CUT.mask.width, CUT.mask.height); CUT.hasMask = true; }
@@ -2654,7 +2683,8 @@ cutC.addEventListener("pointermove", e => {
 cutC.addEventListener("pointerleave", () => { CUT.hover = null; });
 ["pointerup", "pointercancel"].forEach(ev => cutC.addEventListener(ev, e => {
   CUT.ptrs.delete(e.pointerId);
-  if (CUT.pinch) { if (CUT.ptrs.size < 2) CUT.pinch = null; return; }
+  if (CUT.pinch) { if (CUT.ptrs.size < 2) CUT.pinch = null; CUT.tapAt = null; return; }
+  if (CUT.tool === "tap" && CUT.tapAt) { const t = CUT.tapAt; CUT.tapAt = null; if (e.type === "pointerup" && Math.hypot(e.clientX - t.x, e.clientY - t.y) < 10) tapPart(t.p); return; }
   if (!CUT.drawing) return; CUT.drawing = false; CUT.last = null;
   if (CUT.tool !== "lasso") return;
   const P = CUT.path; CUT.path = null;
@@ -2671,10 +2701,63 @@ cutStage.addEventListener("wheel", e => {
   if (zoomy) zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? .005 : .001)), e.clientX, e.clientY);
   else if (CUT.zoom > 1) { CUT.px -= e.deltaX; CUT.py -= e.deltaY; applyCut(); }
 }, { passive: false });
-function setBg(on) { CUT.bg = on; CUT.dirty = true; $("#cut").classList.toggle("no-bg", on && CUT.opaque); $("#cutBg").setAttribute("aria-checked", on); }
+function setBg(on) { CUT.bg = on; CUT.dirty = true; CUT.parts = null; $("#cut").classList.toggle("no-bg", on && CUT.opaque); $("#cutBg").setAttribute("aria-checked", on); }
 $("#cutBg").onclick = () => { setBg(!CUT.bg); lookThumbs(); };
-$("#cutCancel").onclick = closeCut;
-$("#cutOk").onclick = () => {
+$("#cutCancel").onclick = () => CUT.step > CUT.minStep ? cutStep(CUT.step - 1) : closeCut();
+$("#cutBack").onclick = $("#cutCancel").onclick; $("#cutClose").onclick = closeCut;
+$("#cutOk").onclick = () => CUT.step < 3 ? cutStep(CUT.step + 1) : cutFinish();
+// Schritt 1: Vorher/Nachher (Nachher = Hintergrund weg)
+document.querySelectorAll("#cutBA button").forEach(b => b.onclick = () => { const after = b.dataset.ba === "1";
+  document.querySelectorAll("#cutBA button").forEach(x => x.setAttribute("aria-pressed", x === b)); setBg(after); });
+// ---------- Upload in Schritten ----------
+const CUT_TITLES = { 1: "Freistellen", 2: "Feinschliff", 3: "Stil" };
+function cutStep(n) {
+  CUT.step = n; $("#cut").dataset.step = n; $("#cutTitle").textContent = CUT_TITLES[n];
+  [...$("#cutSteps").children].forEach((i, k) => { i.className = k + 1 === n ? "on" : k + 1 < n ? "done" : ""; i.hidden = k + 1 < CUT.minStep; });
+  $("#cutCancel").textContent = n > CUT.minStep ? "Zurück" : "Abbrechen"; $("#cutBack").style.visibility = n > CUT.minStep ? "visible" : "hidden";
+  $("#cutOk").textContent = n < 3 ? "Weiter" : CUT.okLabel;
+  if (n === 1) { // Hintergrund automatisch entfernen; das Rechnen dauert kurz, darum erst Hinweis zeigen
+    document.querySelectorAll("#cutBA button").forEach(x => x.setAttribute("aria-pressed", x.dataset.ba === "1"));
+    if (!CUT.ink) { $("#cutBusy").hidden = false; $("#cutOk").disabled = true;
+      setTimeout(() => { inkOf(); setBg(true); $("#cutBusy").hidden = true; $("#cutOk").disabled = false; }, 60); }
+    else setBg(true);
+  }
+  if (n === 2) { if (CUT.opaque && !CUT.bg) setBg(true); setTool("tap"); }
+  if (n === 3) { $("#cutHint").textContent = "Stil wählen"; showAdj(); }
+  fitCut();
+}
+// Teile zum Antippen: Tinte, die nah beieinander liegt, gilt als ein Teil (Buchstaben eines Datums, Punkte eines Kranzes)
+function cutParts() {
+  if (CUT.parts) return CUT.parts;
+  const src = CUT.opaque ? inkOf() : CUT.img, k = Math.min(1, 480 / Math.max(src.width, src.height)), w = Math.max(2, Math.round(src.width * k)), h = Math.max(2, Math.round(src.height * k));
+  const c = canvasOf(w, h), g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(src, 0, 0, w, h);
+  const d = g.getImageData(0, 0, w, h).data, n = w * h, ink = new Uint8Array(n);
+  for (let i = 0; i < n; i++) ink[i] = d[i * 4 + 3] > 90 ? 1 : 0;
+  const R = Math.max(3, Math.round(Math.max(w, h) * .014)), D = distanceField(ink, w, h), lab = new Int32Array(n); let count = 0;
+  for (let s0 = 0; s0 < n; s0++) { if (lab[s0] || D[s0] > R) continue; count++; const st = [s0]; lab[s0] = count;
+    while (st.length) { const i = st.pop(), x = i % w; for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i >= w ? i - w : -1, i < n - w ? i + w : -1]) if (j >= 0 && !lab[j] && D[j] <= R) { lab[j] = count; st.push(j); } } }
+  return (CUT.parts = { lab, w, h, count });
+}
+function tapPart(p) {
+  const P = cutParts(), W = CUT.mask.width, H = CUT.mask.height, cx = Math.floor(p.x / W * P.w), cy = Math.floor(p.y / H * P.h);
+  let l = 0, bd = Infinity; const rad = Math.round(Math.max(P.w, P.h) * .04 / Math.max(1, CUT.zoom)); // Fingerbreite
+  for (let dy = -rad; dy <= rad; dy++) for (let dx = -rad; dx <= rad; dx++) { const x = cx + dx, y = cy + dy; if (x < 0 || y < 0 || x >= P.w || y >= P.h) continue;
+    const v = P.lab[y * P.w + x], dd = dx * dx + dy * dy; if (v && dd < bd) { bd = dd; l = v; } }
+  if (!l) return;
+  const pc = canvasOf(P.w, P.h), pg = pc.getContext("2d"), id = pg.createImageData(P.w, P.h);
+  for (let i = 0; i < P.lab.length; i++) if (P.lab[i] === l) { id.data[i * 4] = id.data[i * 4 + 1] = id.data[i * 4 + 2] = 255; id.data[i * 4 + 3] = 255; }
+  pg.putImageData(id, 0, 0);
+  // Ist der Teil gerade sichtbar? Maske an seinen Pixeln mitteln
+  let kept = true;
+  if (CUT.hasMask) { const mc = canvasOf(P.w, P.h), mg2 = mc.getContext("2d", { willReadFrequently: true }); mg2.drawImage(CUT.mask, 0, 0, P.w, P.h);
+    const md = mg2.getImageData(0, 0, P.w, P.h).data; let sum = 0, cnt = 0; for (let i = 0; i < P.lab.length; i++) if (P.lab[i] === l) { sum += md[i * 4 + 3]; cnt++; } kept = sum / cnt > 127; }
+  snapshot();
+  const mg = CUT.mask.getContext("2d");
+  if (!CUT.hasMask) { mg.fillStyle = "#fff"; mg.fillRect(0, 0, W, H); CUT.hasMask = true; }
+  mg.save(); mg.imageSmoothingQuality = "high"; mg.globalCompositeOperation = kept ? "destination-out" : "source-over"; mg.drawImage(pc, 0, 0, W, H); mg.restore();
+  CUT.dirty = true; navigator.vibrate?.(8);
+}
+function cutFinish() {
   const src = source(), r = canvasOf(src.width, src.height), g = r.getContext("2d");
   g.drawImage(src, 0, 0);
   if (CUT.hasMask) { g.globalCompositeOperation = "destination-in"; g.drawImage(CUT.mask, 0, 0); }
