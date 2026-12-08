@@ -38,26 +38,28 @@ function rel(ts) { // „vor 3 Tagen“
   const mo = Math.floor(days / 30.4); return mo < 12 ? `vor ${mo} ${mo === 1 ? "Monat" : "Monaten"}` : `vor ${Math.floor(mo / 12)} ${mo < 24 ? "Jahr" : "Jahren"}`;
 }
 const avatar = (u, lg) => `<span class="av${lg ? " lg" : ""}">${u.avatar ? `<img src="/api/users/${u.id}/avatar" alt="" loading="lazy">` : ""}${esc((u.name || u.email || "?").trim()[0] || "?")}</span>`;
-const stat = (label, v, dot = "") => `<div class="stat"><span>${dot ? `<i class="dot ${dot}"></i>` : ""}${label}</span><b>${typeof v === "number" ? num(v) : v}</b></div>`;
+const stat = (label, v, dot = "", sub = "") => `<div class="stat"><span>${dot ? `<i class="dot ${dot}"></i>` : ""}${label}</span><b>${typeof v === "number" ? num(v) : v}</b>${sub ? `<small>${sub}</small>` : ""}</div>`;
+// Kennzahlen-Gruppe ohne Kachel: Überschrift mit Linie, darunter gleich breite Spalten
+const group = (title, stats, goTo = "") => `<section class="kg"><div class="kg-h"><h2>${title}</h2>${goTo ? `<button class="more" data-go="${goTo}">Ansehen<svg class="ic"><use href="#i-chevron--right"/></svg></button>` : ""}</div><div class="kg-s">${stats}</div></section>`;
 const card = (title, inner, more = "") => `<div class="card"><div class="card-h"><h2>${title}</h2>${more}</div>${inner}</div>`;
 const err = e => `<div class="empty">${esc(e.message)}</div>`;
 
 // ---------- Ansichten ----------
 const VIEWS = {
   async home() {
-    main.innerHTML = `<div class="head"><h1>Übersicht</h1></div><div class="grid3" id="groups"><div class="card"><div class="empty">Lädt …</div></div></div>
-      <div class="grid2 wide-l"><div class="card"><div class="card-h"><h2>Neue Nutzer</h2></div><div id="dots"></div></div>
+    main.innerHTML = `<div class="head"><h1>Übersicht</h1></div><div class="kgroups" id="groups"><div class="empty">Lädt …</div></div>
+      <div class="grid2 even"><div class="card"><div class="card-h"><h2>Neue Nutzer</h2><span class="hint">ein Punkt = eine Anmeldung</span></div><div id="dots"></div></div>
       <div class="card"><div class="card-h"><h2>Letzte Änderungen</h2><button class="more" data-go="audit">Alle</button></div><div id="last"></div></div></div>`;
     main.querySelectorAll("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go));
     try {
-      const s = await api("/api/stats"), b = s.byStatus || {};
+      const s = await api("/api/stats"), b = s.byStatus || {}, v = s.visitors;
       $("#groups").innerHTML =
-        card("Nutzer", `<div class="stats">${stat("Gesamt", s.users)}${stat("Aktiv", b.active || 0, "active")}${stat("Neu (7 Tage)", s.new7)}${stat("Unbestätigt", b.unconfirmed || 0, "unconfirmed")}</div>`, `<button class="more" data-go="users">Ansehen</button>`) +
-        card("Website", s.visitors ? `<div class="stats">${stat("Besucher heute", s.visitors.today)}${stat("Besucher (7 Tage)", s.visitors.week)}</div>` : `<div class="hint">Statistik noch nicht verbunden</div>`, `<button class="more" data-go="site">Ansehen</button>`) +
-        card("Nutzung", `<div class="stats">${stat("Motive (Monat)", s.usesThisMonth)}${stat("Mit Credits", s.withTokens)}${stat("Unlimited", s.unlimited)}</div>`);
+        group("Nutzer", stat("Gesamt", s.users, "", `${num(b.unconfirmed || 0)} unbestätigt`) + stat("Aktiv", b.active || 0, "active", `${num(b.idle || 0)} ruhend · ${num(b.inactive || 0)} inaktiv`), "users") +
+        group("Website", v ? stat("Besucher heute", v.today) + stat("Besucher 7 Tage", v.week, "", `Ø ${(v.week / 7).toLocaleString("de-DE", { maximumFractionDigits: 1 })} pro Tag`) : `<div class="hint">Statistik noch nicht verbunden</div>`, "site") +
+        group("Nutzung", stat("Motive im Monat", s.usesThisMonth) + stat("Mit Credits", s.withTokens, "", `${num(s.unlimited)} mit Unlimited`));
       $("#groups").querySelectorAll("[data-go]").forEach(x => x.onclick = () => go(x.dataset.go));
-      $("#dots").innerHTML = dotMonths(s.daily || {});
-    } catch (e) { $("#groups").innerHTML = `<div class="card">${err(e)}</div>`; }
+      $("#dots").innerHTML = dotMonths(s.daily || {}); bindTips($("#dots"));
+    } catch (e) { $("#groups").innerHTML = err(e); }
     try { const { audit } = await api("/api/audit"); $("#last").innerHTML = auditList(audit.slice(0, 6)); } catch (e) { $("#last").innerHTML = err(e); }
   },
 
@@ -190,8 +192,8 @@ function siteHTML(r) {
   const t = r.top;
   return `<div style="display:grid;gap:16px">
     <div class="kpis">${stat("Besucher", r.visitors)}${stat("Seitenaufrufe", r.views)}${stat("Aufrufe pro Besucher", r.visitors ? (r.views / r.visitors).toLocaleString("de-DE", { maximumFractionDigits: 1 }) : "–")}${stat("Gerade online", r.live, r.live ? "active" : "")}</div>
-    ${r.days === 1 ? funnel : `<div class="grid2 wide-l">${chart}${funnel}</div>`}
-    <div class="grid3">${list("Herkunft", t.ref.map(x => ({ ...x, k: x.k })))}${list("Länder", t.country, nice.country)}${list("Geräte", t.device)}
+    ${r.days === 1 ? funnel : `<div class="grid2 wide-l stretch">${chart}${funnel}</div>`}
+    <div class="grid3 stretch">${list("Herkunft", t.ref.map(x => ({ ...x, k: x.k })))}${list("Länder", t.country, nice.country)}${list("Geräte", t.device)}
       ${list("Seiten", t.path)}${list("Browser", t.browser)}${list("Systeme", t.os)}${t.src.length ? list("Kampagnen (utm_source)", t.src) : ""}${list("Sprachen", t.lang, nice.lang)}</div>
     <p class="hint">Gezählt ohne Cookies: ein Besucher pro Tag und Gerät. Wer „Do Not Track“ eingeschaltet hat, wird nicht gezählt.</p></div>`;
 }
@@ -267,18 +269,18 @@ async function userPage(id) {
   };
 }
 
-// Punktraster: 3 Monate, je Monat eine Reihe mit einem Punkt pro Tag
+// Punktraster: 3 Monate, je Monat 5 Reihen; jeder Tag ist eine Spalte, die von unten so weit leuchtet, wie es Anmeldungen gab
 function dotMonths(daily) {
-  const now = new Date(), max = Math.max(1, ...Object.values(daily));
+  const now = new Date(), max = Math.max(1, ...Object.values(daily)), k = max > 5 ? 5 / max : 1, today = now.toISOString().slice(0, 10);
   return [2, 1, 0].map(back => {
     const m = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - back, 1)), days = new Date(Date.UTC(m.getUTCFullYear(), m.getUTCMonth() + 1, 0)).getUTCDate();
-    let sum = 0; const dots = Array.from({ length: 31 }, (_, i) => {
-      if (i >= days) return `<i class="off"></i>`;
+    let sum = 0; const cols = Array.from({ length: 31 }, (_, i) => {
+      if (i >= days) return `<span class="off"></span>`;
       const key = new Date(Date.UTC(m.getUTCFullYear(), m.getUTCMonth(), i + 1)).toISOString().slice(0, 10), n = daily[key] || 0; sum += n;
-      const lvl = n ? Math.min(3, 1 + Math.floor((n / max) * 2.999)) : 0;
-      return `<i class="${lvl ? "l" + lvl : ""}" title="${day(key)}: ${n}"></i>`;
+      const lit = n ? Math.max(1, Math.round(n * k)) : 0;
+      return `<span class="${key > today ? "fut" : ""}" data-tip="${day(key)} · ${num(n)} ${n === 1 ? "Anmeldung" : "Anmeldungen"}">${[5, 4, 3, 2, 1].map(r => `<i${r <= lit ? ' class="on"' : ""}></i>`).join("")}</span>`;
     }).join("");
-    return `<div class="dots-month"><div class="dots-head"><span>${m.toLocaleDateString("de-DE", { month: "long", year: "numeric", timeZone: "UTC" })}</span><b>${sum.toLocaleString("de-DE")}</b></div><div class="dots">${dots}</div></div>`;
+    return `<div class="dots-month"><div class="dots-head"><span>${m.toLocaleDateString("de-DE", { month: "long", year: "numeric", timeZone: "UTC" })}</span><b>${num(sum)}</b></div><div class="dots">${cols}</div></div>`;
   }).join("");
 }
 const auditList = list => list?.length ? `<dl class="info">${list.map(a => `<div><dt>${esc(ACTIONS[a.action] || a.action)}<br><span class="hint">${date(a.created_at)}</span></dt><dd class="muted" style="max-width:60%">${auditText(a)}</dd></div>`).join("")}</dl>` : `<div class="empty">Noch keine Einträge</div>`;

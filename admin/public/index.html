@@ -8,12 +8,12 @@
   /* Stencit Admin Center · Hell und Dunkel (Radien 14/11/10/8/18/28, nur Regular, Carbon-Icons) */
   :root, [data-theme="dark"] { --bg: #0b0b0b; --side: #101010; --card: #151515; --card-2: #1b1b1b; --field: oklch(100% 0 0 / .06); --field-2: oklch(100% 0 0 / .1); --hover: oklch(100% 0 0 / .035);
     --line: oklch(100% 0 0 / .07); --ink: oklch(96% .003 75); --on-ink: #111; --text-2: oklch(100% 0 0 / .58); --text-3: oklch(100% 0 0 / .38);
-    --accent: #DB1A1D; --accent-soft: oklch(55% .2 27 / .18); --accent-ink: oklch(74% .17 27); --bar: oklch(62% .2 27); --bar-2: oklch(100% 0 0 / .08);
+    --accent: #DB1A1D; --accent-soft: oklch(55% .2 27 / .18); --accent-ink: oklch(74% .17 27); --bar: oklch(72% .17 150); --bar-2: oklch(100% 0 0 / .08); --dot-on: oklch(80% .19 150); --dot-off: oklch(100% 0 0 / .1); --dot-glow: 0 0 6px oklch(80% .19 150 / .7);
     --green: oklch(76% .16 150); --green-soft: oklch(70% .17 150 / .14); --amber: oklch(82% .14 80); --amber-soft: oklch(80% .15 75 / .14); --red: oklch(70% .18 27); --grey: oklch(100% 0 0 / .4);
     --shadow: 0 30px 80px oklch(0% 0 0 / .5); --logo: none; color-scheme: dark; }
   [data-theme="light"] { --bg: #f5f5f4; --side: #fff; --card: #fff; --card-2: #fff; --field: oklch(0% 0 0 / .045); --field-2: oklch(0% 0 0 / .08); --hover: oklch(0% 0 0 / .025);
     --line: oklch(0% 0 0 / .08); --ink: #141414; --on-ink: #fff; --text-2: oklch(0% 0 0 / .58); --text-3: oklch(0% 0 0 / .4);
-    --accent-soft: oklch(55% .2 27 / .1); --accent-ink: #b8161a; --bar: #DB1A1D; --bar-2: oklch(0% 0 0 / .06);
+    --accent-soft: oklch(55% .2 27 / .1); --accent-ink: #b8161a; --bar: oklch(60% .15 150); --bar-2: oklch(0% 0 0 / .06); --dot-on: oklch(62% .16 150); --dot-off: oklch(0% 0 0 / .09); --dot-glow: 0 0 4px oklch(62% .16 150 / .35);
     --green: oklch(52% .14 150); --green-soft: oklch(60% .15 150 / .12); --amber: oklch(58% .13 70); --amber-soft: oklch(75% .15 75 / .18); --red: #c4161a; --grey: oklch(0% 0 0 / .35);
     --shadow: 0 24px 60px oklch(0% 0 0 / .14); --logo: invert(1); color-scheme: light; }
   :root { --r-ctl: 14px; --r-ctl-sm: 11px; --r-in: 10px; --r-tag: 8px; --r-box: 18px; --r-sheet: 28px; }
@@ -49,26 +49,35 @@
   .back { display: inline-flex; align-items: center; gap: 8px; color: var(--text-2); font-size: 14px; height: 32px; } .back:hover { color: var(--ink); } .back .ic { width: 16px; height: 16px; }
   .card { background: var(--card); border-radius: var(--r-box); padding: 20px 22px; display: grid; gap: 14px; box-shadow: inset 0 0 0 1px var(--line); min-width: 0; align-content: start; }
   .card-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .card-h h2 { font-size: 16px; letter-spacing: -.012em; }
-  .card-h .more { font-size: 13.5px; color: var(--text-2); } .card-h .more:hover { color: var(--ink); }
-  .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+    .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
   .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
   .wide-l { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
-  /* Kennzahlen: in Gruppen-Karten */
+  /* Kennzahlen: ohne Kacheln, direkt auf dem Hintergrund; gleich breite Spalten, Gruppen mit Linie darüber */
   .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 18px 14px; }
-  .stat { display: grid; gap: 6px; min-width: 0; } .stat span { color: var(--text-2); font-size: 13px; display: flex; align-items: center; gap: 7px; white-space: nowrap; }
-  .stat b { font-weight: 400; font-size: 30px; letter-spacing: -.035em; line-height: 1.05; font-variant-numeric: tabular-nums; }
-  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
-  .kpis .stat { background: var(--card); border-radius: var(--r-box); padding: 16px 18px; box-shadow: inset 0 0 0 1px var(--line); }
+  .stat { display: grid; gap: 6px; min-width: 0; align-content: start; } .stat span { color: var(--text-2); font-size: 13px; display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+  .stat b { font-weight: 400; font-size: 34px; letter-spacing: -.04em; line-height: 1.05; font-variant-numeric: tabular-nums; }
+  .stat small { font-size: 12.5px; color: var(--text-3); line-height: 1.4; }
+  .kgroups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; }
+  .kg { display: grid; gap: 16px; align-content: start; min-width: 0; }
+  .kg-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+  .kg-h h2 { font-size: 14px; color: var(--text-2); }
+  .more { display: inline-flex; align-items: center; gap: 4px; font-size: 13.5px; color: var(--text-2); } .more:hover { color: var(--ink); } .more .ic { width: 14px; height: 14px; }
+  .kg-s { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .kpis .stat { padding: 18px 20px; } .kpis .stat + .stat { border-left: 1px solid var(--line); } .kpis .stat:first-child { padding-left: 0; }
+  .stretch { align-items: stretch; }
+  .grid2.even { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
   /* Ampel */
   .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--grey); display: inline-block; }
   .dot.active { background: var(--green); } .dot.idle { background: var(--amber); } .dot.inactive { background: var(--red); } .dot.unconfirmed { background: none; box-shadow: inset 0 0 0 1.5px var(--grey); }
   .status { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
-  /* Punktraster: Anmeldungen pro Tag */
-  .dots-month { display: grid; gap: 10px; } .dots-month + .dots-month { padding-top: 14px; border-top: 1px solid var(--line); }
+  /* Punktraster: Anmeldungen pro Tag (je Tag eine Spalte aus 5 Punkten, leuchtend grün) */
+  .dots-month { display: grid; gap: 12px; } .dots-month + .dots-month { padding-top: 16px; border-top: 1px solid var(--line); }
   .dots-head { display: flex; justify-content: space-between; font-size: 13.5px; color: var(--text-2); } .dots-head b { font-weight: 400; color: var(--ink); font-variant-numeric: tabular-nums; }
-  .dots { display: grid; grid-template-columns: repeat(31, 1fr); gap: 4px; }
-  .dots i { aspect-ratio: 1; border-radius: 50%; background: var(--bar-2); }
-  .dots i.l1 { background: color-mix(in oklch, var(--bar) 40%, transparent); } .dots i.l2 { background: color-mix(in oklch, var(--bar) 70%, transparent); } .dots i.l3 { background: var(--bar); } .dots i.off { background: none; }
+  .dots { display: grid; grid-template-columns: repeat(31, minmax(0, 1fr)); }
+  .dots span { display: grid; gap: 5px; justify-items: center; padding: 2px 0; border-radius: 4px; cursor: default; } .dots span:hover { background: var(--hover); }
+  .dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--dot-off); }
+  .dots i.on { background: var(--dot-on); box-shadow: var(--dot-glow); } .dots span.off i, .dots span.fut i { opacity: .35; } .dots span.off { visibility: hidden; }
   /* Balken (Website) */
   .chart { position: relative; height: 200px; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; align-items: end; gap: 2px; padding-top: 8px; border-bottom: 1px solid var(--line); }
   .chart .b { height: 100%; display: flex; align-items: end; cursor: default; } .chart .b i { display: block; width: 100%; min-height: 2px; background: var(--bar); border-radius: 4px 4px 0 0; }
@@ -78,7 +87,7 @@
   .bars { display: grid; gap: 4px; } .bars .r { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; height: 34px; padding: 0 10px; border-radius: var(--r-in); font-size: 14px; }
   .bars .r::before { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--w); border-radius: var(--r-in); background: var(--bar-2); z-index: 0; }
   .bars .r > * { position: relative; z-index: 1; } .bars .r span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .bars .r b { font-weight: 400; font-variant-numeric: tabular-nums; }
-  .funnel .r::before { background: var(--accent-soft); } .funnel .r small { color: var(--text-2); font-size: 13px; margin-left: 8px; }
+  .funnel .r::before { background: var(--green-soft); } .funnel .r small { color: var(--text-2); font-size: 13px; margin-left: 8px; }
   .tag { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px; border-radius: var(--r-tag); font-size: 12.5px; background: var(--field); color: var(--text-2); white-space: nowrap; }
   .tag.ok { background: var(--green-soft); color: var(--green); } .tag.warn { background: var(--amber-soft); color: var(--amber); } .tag.bad { background: var(--accent-soft); color: var(--accent-ink); } .tag.dark { background: var(--ink); color: var(--on-ink); }
   a.btn { text-decoration: none; color: inherit; }
@@ -141,7 +150,10 @@
   .up-list { display: grid; gap: 10px; max-height: 55vh; overflow: auto; } .up { display: grid; grid-template-columns: 1fr 150px 150px; gap: 8px; align-items: end; padding: 12px; border-radius: var(--r-ctl); background: var(--field); }
   .up .name { grid-column: 1 / -1; font-size: 13px; color: var(--text-2); word-break: break-all; } .up.done { opacity: .5; } .up .st { grid-column: 1 / -1; font-size: 13px; }
   @media (max-width: 1100px) { .grid3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  @media (max-width: 960px) { .grid2, .wide-l { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 960px) { .grid2, .wide-l, .grid2.even { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 1000px) { .kgroups { grid-template-columns: minmax(0, 1fr); gap: 24px; } }
+  @media (max-width: 600px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); border-bottom: 0; } .kpis .stat { padding: 14px 0; border-bottom: 1px solid var(--line); }
+    .kpis .stat + .stat { border-left: 0; } .kpis .stat:nth-child(even) { padding-left: 16px; border-left: 1px solid var(--line); } .stat b { font-size: 30px; } }
   @media (max-width: 860px) {
     .app { grid-template-columns: 1fr; }
     .mtop { display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 15; padding: 12px 16px; background: var(--side); border-bottom: 1px solid var(--line); }
