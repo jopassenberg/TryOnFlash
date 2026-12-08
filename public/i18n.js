@@ -10,7 +10,14 @@ export function getLang() {
   if (v === "de" || v === "en") return v;
   return (navigator.languages?.[0] || navigator.language || "en").toLowerCase().startsWith("de") ? "de" : "en";
 }
-export function setLang(v) { try { localStorage.setItem(LANG_KEY, v); } catch {} location.reload(); }
+// Sprache wechseln ohne Neuladen: Texte werden live übersetzt bzw. zurückgesetzt, Scan, Foto und offene Fenster bleiben.
+export function setLang(v) {
+  try { localStorage.setItem(LANG_KEY, v); } catch {}
+  if (v === cur) return; cur = v; document.documentElement.lang = v;
+  if (v === "en") { document.title = document.title.replace("Tattoos vorher anprobieren", "Try on tattoos first"); trTree(document.body); }
+  else { document.title = document.title.replace("Try on tattoos first", "Tattoos vorher anprobieren"); restoreTree(document.body); }
+  dispatchEvent(new CustomEvent("langchange", { detail: v }));
+}
 
 const EN = {
   // Kopf, Schritte, Umschalter
@@ -202,10 +209,22 @@ function tr(s) {
 // Für Text, der nicht im DOM steht (z. B. auf ein Canvas gezeichnet)
 export function trText(s) { return getLang() === "en" ? (tr(s) ?? s) : s; }
 const ATTRS = ["aria-label", "placeholder", "title", "alt"];
+// Originale (Deutsch) merken, damit ein Wechsel zurück ohne Neuladen geht
+const ORIG = new WeakMap(); let cur = null, observing = false;
 function trNode(n) {
-  if (n.nodeType === 3) { const p = n.parentNode; if (!p || /^(SCRIPT|STYLE|TEXTAREA)$/.test(p.nodeName) || p.isContentEditable) return; const v = tr(n.data); if (v != null) n.data = v; return; }
+  if (cur !== "en") return;
+  if (n.nodeType === 3) { const p = n.parentNode; if (!p || /^(SCRIPT|STYLE|TEXTAREA)$/.test(p.nodeName) || p.isContentEditable) return;
+    const prev = ORIG.get(n); if (prev && prev.t === n.data) return; // eigene Übersetzung, nichts zu tun
+    const v = tr(n.data); if (v != null) { ORIG.set(n, { o: n.data, t: v }); n.data = v; } else ORIG.delete(n); return; }
   if (n.nodeType !== 1) return;
-  for (const a of ATTRS) if (n.hasAttribute(a)) { const v = tr(n.getAttribute(a)); if (v != null) n.setAttribute(a, v); }
+  for (const a of ATTRS) if (n.hasAttribute(a)) { const cur_ = n.getAttribute(a), m = ORIG.get(n) || {}; if (m[a] && m[a].t === cur_) continue;
+    const v = tr(cur_); if (v != null) { m[a] = { o: cur_, t: v }; ORIG.set(n, m); n.setAttribute(a, v); } else if (m[a]) delete m[a]; }
+}
+function restoreTree(root) {
+  const each = n => { const o = ORIG.get(n); if (o == null) return; ORIG.delete(n);
+    if (n.nodeType === 3) { if (n.data === o.t) n.data = o.o; } else for (const [a, v] of Object.entries(o)) if (n.getAttribute(a) === v.t) n.setAttribute(a, v.o); };
+  each(root); const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+  for (let n = w.nextNode(); n; n = w.nextNode()) each(n);
 }
 function trTree(root) {
   if (root.nodeType === 3) return trNode(root);
@@ -215,15 +234,16 @@ function trTree(root) {
   for (let n = w.nextNode(); n; n = w.nextNode()) trNode(n);
 }
 export function startI18n() {
-  const lang = getLang(); document.documentElement.lang = lang;
+  const lang = cur = getLang(); document.documentElement.lang = lang;
+  if (!observing) { observing = true; // beobachtet immer, übersetzt aber nur, solange Englisch gewählt ist
+    new MutationObserver(ms => { if (cur !== "en") return; for (const m of ms) {
+      if (m.type === "childList") m.addedNodes.forEach(trTree);
+      else if (m.type === "characterData") trNode(m.target);
+      else if (m.type === "attributes") trNode(m.target);
+    } }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRS }); }
   if (lang !== "en") return lang;
   document.title = document.title.replace("Tattoos vorher anprobieren", "Try on tattoos first");
   trTree(document.body);
-  new MutationObserver(ms => { for (const m of ms) {
-    if (m.type === "childList") m.addedNodes.forEach(trTree);
-    else if (m.type === "characterData") trNode(m.target);
-    else if (m.type === "attributes") trNode(m.target);
-  } }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRS });
   return lang;
 }
 // für Texte, die nicht im DOM landen (z. B. confirm/alert, Canvas)
