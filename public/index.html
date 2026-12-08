@@ -996,6 +996,45 @@
   /* Regler: Editor-Zeilen (der Laufzeit-Slider beim Teilen bleibt wie er ist: rund, Logo-Knopf, roter Schein) */
   .adj, .adj::before { border-radius: var(--r-ctl); }
   .looks button { border-radius: var(--r-ctl); } .looks canvas { border-radius: var(--r-in); }
+
+  /* ===================== Hell/Dunkel-Regel (Dez 2026) =====================
+     Dunkel ist nur, was in der Kamerakarte liegt: Kamera, Foto, Scan, Leiste, Dock, Insel, Zusammenfassung.
+     Alles, was sich als Fenster darüber öffnet (Anmelden, Teilen, Flash-Sheet, Hinweise), ist hell.
+     Ausnahme mit Absicht: der Laufzeit-Slider beim Teilen bleibt dunkel mit rotem Schein. */
+  .sheet { background: #fff; color: var(--ink); box-shadow: 0 24px 70px oklch(0% 0 0 / .14); }
+  .sheet .dim, .ps-note, .acct-or, .sec-note, .otp-msg, .og-dom, .og-note, .ttl-ends, .wl-leave { color: var(--text-3); }
+  .sheet a { color: inherit; }
+  .ib-dark { background: var(--field); color: var(--ink); } .ib-dark:hover { background: oklch(19% .003 75 / .1); }
+  .sheet .btn.primary { background: var(--n-900); color: #fff; } .sheet .btn.primary:hover { background: var(--n-800); }
+  .sheet .btn.ghost { background: #fff; color: var(--ink); box-shadow: inset 0 0 0 1px oklch(19% .003 75 / .14); }
+  .opt { background: var(--field); color: var(--text-2); } .opt[aria-pressed="true"] { background: var(--n-900); color: #fff; }
+  .sheet textarea { background: var(--field); color: var(--ink); } .sheet textarea::placeholder { color: var(--text-3); }
+  .sheet .sw { background: var(--group, oklch(97.3% .002 75)); } .sheet .sw .track { background: oklch(19% .003 75 / .14); }
+  .sheet .set-group, .sheet .set-row { background: oklch(97.3% .002 75); color: var(--ink); }
+  .sheet .set-group > .set-row { background: none; } .sheet .set-group > .set-row + .set-row::before { background: oklch(19% .003 75 / .07); }
+  .sheet a.set-row:hover, .sheet button.set-row:hover { background: oklch(19% .003 75 / .05); }
+  .sheet .set-row > .ic, .sheet .set-group > .set-row > .ic { color: var(--text-3); } .sheet .set-cap { color: var(--text-3); }
+  .linkbox, .lr-text, .og-card { background: oklch(97.3% .002 75); } .linkbox code { color: var(--ink); } .og-img { background: oklch(19% .003 75 / .05); }
+  .og-t input, .og-t textarea { color: var(--ink); } .og-t textarea { color: var(--text-2); } .og-t input:focus, .og-t textarea:focus { background: var(--field); }
+  .sheet .prof { background: oklch(97.3% .002 75); } .sheet .prof .av { background: var(--field); } .sheet .prof input { background: #fff; color: var(--ink); } .sheet .prof input::placeholder { color: var(--text-3); }
+  .sheet .prof button.av { color: var(--ink); } .sheet .prof input:focus { box-shadow: inset 0 0 0 1.5px oklch(19% .003 75 / .3); }
+  .wl-txt b { color: var(--ink); } .wl-done { background: oklch(97.3% .002 75); }
+  /* Anmelden: Feld, Code, Google */
+  .sheet input.acct-mail { background: var(--field); color: var(--ink); } .sheet input.acct-mail::placeholder { color: var(--text-3); }
+  .sheet input.acct-mail:focus { box-shadow: 0 0 0 2px oklch(19% .003 75 / .25); }
+  .acct-label, .field:focus-within .acct-label { color: var(--text-2); }
+  .otp-box { border-color: transparent; background: var(--field); color: var(--ink); } .otp-box.filled { background: oklch(19% .003 75 / .08); border-color: transparent; }
+  .otp-box.active { border-color: oklch(19% .003 75 / .45); } .otp-box.active:not(.filled)::after { background: var(--ink); }
+  @keyframes otp-wait { 50% { border-color: oklch(19% .003 75 / .3); background: oklch(19% .003 75 / .1); } }
+  .otp-to { background: var(--field); color: var(--ink); } .otp-to em { background: #fff; color: var(--ink); } .otp-to:hover em { background: #fff; color: var(--ink); }
+  .otp-link { color: var(--text-2); } .otp-link b { color: var(--ink); } .otp-link:disabled b { color: var(--text-3); }
+  .g-btn { background: #fff; box-shadow: inset 0 0 0 1px oklch(19% .003 75 / .14); }
+  .acct-perks .ic { color: oklch(62% .17 145); }
+  /* Flash-Sheet */
+  .psz-in input { color: var(--ink); } .psz-in input:focus { background: #fff; } .psz-in span { color: var(--text-3); }
+  .ps-reset { color: var(--text-2); } .ps-prev { background: oklch(97.3% .002 75); }
+  /* Laufzeit-Slider bleibt wie vorher: dunkle Spur mit Logo-Knopf und rotem Schein */
+  .ttl-head { color: var(--ink); } .ttl-track { background: var(--frame); } .ttl-track:focus-visible { box-shadow: 0 0 0 2px oklch(19% .003 75 / .35); }
 </style>
 <style id="pageSize">@page { size: 210mm 297mm; margin: 0; }</style>
 </head>
