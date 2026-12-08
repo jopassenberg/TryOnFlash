@@ -11,6 +11,8 @@
   "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true },
   "workers_dev": false,
   "preview_urls": false,
+  // Besucherzahlen der Website: dieselbe D1-Datenbank wie die App (wrangler.jsonc im Hauptordner), nur lesen
+  "d1_databases": [{ "binding": "DB", "database_name": "stencit-analytics", "database_id": "dc27b975-ee8b-4b30-b815-30f39877d0c2" }],
   "vars": {
     "SUPABASE_URL": "https://ykxrxwprmeeohctyncnf.supabase.co",
     "ORIGIN": "https://admin.stencit.com",

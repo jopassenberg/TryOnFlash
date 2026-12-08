@@ -164,7 +164,7 @@ async function api(req, env, url, who) {
   const p = url.pathname, isJson = (req.headers.get("Content-Type") || "").includes("application/json");
   const body = req.method === "POST" && isJson ? await req.json().catch(() => ({})) : {};
   if (p.startsWith("/api/docs")) return docs(req, env, url, who, body);
-  if (p === "/api/me") return json({ email: who, stripe: !!env.STRIPE_SECRET_KEY, supabase: !!env.SUPABASE_SERVICE_KEY, mode: (env.STRIPE_SECRET_KEY || "").includes("_test_") ? "test" : "live" });
+  if (p === "/api/me") return json({ email: who, stripe: !!env.STRIPE_SECRET_KEY, supabase: !!env.SUPABASE_SERVICE_KEY, stats: !!env.DB, mode: (env.STRIPE_SECRET_KEY || "").includes("_test_") ? "test" : "live" });
 
   if (p === "/api/stats") {
     const day = 86400000, d7 = new Date(Date.now() - 7 * day).toISOString(), month = new Date(); month.setUTCDate(1);
@@ -175,26 +175,43 @@ async function api(req, env, url, who) {
     const from = new Date(); from.setUTCDate(1); from.setUTCMonth(from.getUTCMonth() - 2); from.setUTCHours(0, 0, 0, 0);
     const { data: rows } = await sb(env, `/rest/v1/profiles?select=created_at&created_at=gte.${from.toISOString()}&limit=20000`);
     const daily = {}; for (const r of rows) { const d = r.created_at.slice(0, 10); daily[d] = (daily[d] || 0) + 1; }
-    return json({ users, new7, unlimited, withTokens, usesThisMonth: uses, daily });
+    const all = await allUsers(env), byStatus = {}; for (const u of all) byStatus[u.status] = (byStatus[u.status] || 0) + 1;
+    let visitors = null; // Website: Besucher heute und in 7 Tagen (falls die Statistik-Datenbank verbunden ist)
+    if (env.DB) { try { await schema(env.DB); const today = new Date().toISOString().slice(0, 10), d7s = new Date(Date.now() - 6 * day).toISOString().slice(0, 10);
+      const r = await env.DB.prepare("select sum(day = ?1) today, count(*) week from (select distinct day, vid from events where day >= ?2)").bind(today, d7s).first();
+      visitors = { today: r?.today || 0, week: r?.week || 0 }; } catch (e) { console.warn("site", e.message); } }
+    return json({ users, new7, unlimited, withTokens, usesThisMonth: uses, daily, byStatus, visitors });
   }
 
-  if (p === "/api/users") { // Nutzer: Auth (E-Mail, letzte Anmeldung) + Profil (Credits, Tarif)
-    const q = (url.searchParams.get("q") || "").toLowerCase().slice(0, 100), page = Math.max(1, +url.searchParams.get("page") || 1);
-    const { data } = await sb(env, `/auth/v1/admin/users?page=${q ? 1 : page}&per_page=${q ? 1000 : 50}`);
-    let list = (data.users || []).filter(u => !q || (u.email || "").toLowerCase().includes(q) || (u.user_metadata?.full_name || "").toLowerCase().includes(q) || u.id === q).slice(0, 50);
-    const ids = list.map(u => u.id), prof = ids.length ? (await sb(env, `/rest/v1/profiles?select=id,name,plan,plan_until,tokens,created_at&id=in.(${ids.join(",")})`)).data : [];
-    const by = Object.fromEntries(prof.map(x => [x.id, x]));
-    return json({ users: list.map(u => ({ id: u.id, email: u.email, created: u.created_at, last: u.last_sign_in_at, provider: u.app_metadata?.provider, ...by[u.id] })), page });
+  if (p === "/api/users") { // Nutzer mit Status (Ampel): bestätigt? wann zuletzt aktiv?
+    const q = (url.searchParams.get("q") || "").toLowerCase().slice(0, 100);
+    const all = await allUsers(env);
+    const users = all.filter(u => !q || (u.email || "").toLowerCase().includes(q) || (u.name || "").toLowerCase().includes(q) || u.id === q);
+    const counts = { all: all.length }; for (const u of all) counts[u.status] = (counts[u.status] || 0) + 1;
+    return json({ users: users.slice(0, 500), counts });
   }
 
-  const m = p.match(/^\/api\/users\/([^/]+)(\/credits|\/plan)?$/);
+  const m = p.match(/^\/api\/users\/([^/]+)(\/credits|\/plan|\/avatar)?$/);
   if (m) {
     const id = m[1]; if (!UUID.test(id)) return json({ error: "ungültige ID" }, 400);
-    if (!m[2] && req.method === "GET") {
-      const [{ data: u }, { data: pr }, stencils, uses, { data: audit }] = await Promise.all([
-        sb(env, `/auth/v1/admin/users/${id}`), sb(env, `/rest/v1/profiles?select=*&id=eq.${id}`), count(env, "stencils", `&user_id=eq.${id}`),
-        count(env, "motif_uses", `&user_id=eq.${id}`), sb(env, `/rest/v1/admin_audit?select=*&target=eq.${id}&order=created_at.desc&limit=30`)]);
-      return json({ id, email: u.email, created: u.created_at, last: u.last_sign_in_at, provider: u.app_metadata?.provider, profile: pr[0] || null, stencils, uses, audit });
+    if (!m[2] && req.method === "GET") { // Detailseite: alles zu einem Konto, inkl. Verlauf
+      const [{ data: u }, { data: pr }, { data: st }, { data: mu }, { data: audit }] = await Promise.all([
+        sb(env, `/auth/v1/admin/users/${id}`), sb(env, `/rest/v1/profiles?select=*&id=eq.${id}`),
+        sb(env, `/rest/v1/stencils?select=id,name,created_at,updated_at&user_id=eq.${id}&order=updated_at.desc&limit=200`),
+        sb(env, `/rest/v1/motif_uses?select=period,source,created_at&user_id=eq.${id}&order=created_at.desc&limit=500`),
+        sb(env, `/rest/v1/admin_audit?select=*&target=eq.${id}&order=created_at.desc&limit=100`)]);
+      const prof = pr[0] || null, last = lastActive(u.last_sign_in_at, mu[0]?.created_at, st[0]?.updated_at);
+      return json({ id, email: u.email, created: u.created_at, confirmed: u.email_confirmed_at || u.confirmed_at || null, lastSignIn: u.last_sign_in_at,
+        lastActive: last, status: statusOf(u, last), provider: u.app_metadata?.provider, providers: u.app_metadata?.providers || [], profile: prof,
+        avatar: !!prof?.avatar_path, stencils: st, uses: mu, audit });
+    }
+    if (m[2] === "/avatar" && req.method === "GET") { // Profilbild über den Server (privater Speicher, keine öffentlichen Links)
+      const { data: pr } = await sb(env, `/rest/v1/profiles?select=avatar_path&id=eq.${id}`), path = pr[0]?.avatar_path;
+      if (!path || path.includes("..")) return new Response(null, { status: 404, headers: SEC });
+      const r = await fetch(`${env.SUPABASE_URL}/storage/v1/object/avatars/${path.split("/").map(encodeURIComponent).join("/")}`, { headers: { apikey: env.SUPABASE_SERVICE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_KEY}` } });
+      const type = r.headers.get("content-type") || "";
+      if (!r.ok || !/^image\/(jpeg|png|webp|gif)/.test(type)) return new Response(null, { status: 404, headers: SEC });
+      return new Response(r.body, { headers: { ...SEC, "Content-Type": type, "Cache-Control": "private, max-age=600", "Content-Security-Policy": "default-src 'none'" } });
     }
     if (m[2] === "/credits" && req.method === "POST") {
       const delta = Math.trunc(+body.delta), reason = String(body.reason || "").trim();
@@ -212,6 +229,7 @@ async function api(req, env, url, who) {
     }
   }
 
+  if (p === "/api/site") return site(env, url);
   if (p === "/api/audit") return json({ audit: (await sb(env, "/rest/v1/admin_audit?select=*&order=created_at.desc&limit=100")).data });
 
   // Stripe: Credit-Pakete = Produkte mit metadata.stencit_credits, je ein aktiver Preis
@@ -242,4 +260,66 @@ async function api(req, env, url, who) {
     return json({ payments: s.data.map(x => ({ id: x.id, amount: x.amount_total, currency: x.currency, status: x.payment_status, email: x.customer_details?.email || null, created: x.created, user: x.client_reference_id || null })) });
   }
   return json({ error: "nicht gefunden" }, 404);
+}
+
+// ---------- Nutzer-Status (Ampel) ----------
+// unbestätigt: E-Mail eingegeben, Code/Link aber nie bestätigt (noch keine echte Anmeldung)
+// aktiv: in den letzten 30 Tagen angemeldet oder etwas in der App gemacht (Motiv gestochen, Stencil gesichert)
+// ruhend: seit 1 bis 6 Monaten nichts mehr · inaktiv: seit über 6 Monaten nichts mehr
+const DAY = 86400000;
+const lastActive = (...ts) => ts.filter(Boolean).sort().pop() || null;
+function statusOf(u, last) {
+  if (!(u.email_confirmed_at || u.confirmed_at || u.last_sign_in_at)) return "unconfirmed";
+  const age = Date.now() - new Date(last || u.created_at).getTime();
+  return age <= 30 * DAY ? "active" : age <= 182 * DAY ? "idle" : "inactive";
+}
+async function allUsers(env) {
+  const out = [];
+  for (let page = 1; page <= 20; page++) { // bis 20.000 Konten
+    const { data } = await sb(env, `/auth/v1/admin/users?page=${page}&per_page=1000`);
+    out.push(...(data.users || [])); if ((data.users || []).length < 1000) break;
+  }
+  const [{ data: prof }, { data: mu }, { data: st }] = await Promise.all([
+    sb(env, "/rest/v1/profiles?select=id,name,plan,plan_until,tokens,avatar_path,waitlist_at&limit=20000"),
+    sb(env, "/rest/v1/motif_uses?select=user_id,created_at&order=created_at.desc&limit=20000"),
+    sb(env, "/rest/v1/stencils?select=user_id,updated_at&order=updated_at.desc&limit=20000")]);
+  const P = Object.fromEntries(prof.map(x => [x.id, x])), M = {}, S = {}, N = {};
+  for (const r of mu) { M[r.user_id] ||= r.created_at; N[r.user_id] = (N[r.user_id] || 0) + 1; }
+  for (const r of st) S[r.user_id] ||= r.updated_at;
+  return out.map(u => { const pr = P[u.id] || {}, last = lastActive(u.last_sign_in_at, M[u.id], S[u.id]);
+    return { id: u.id, email: u.email, name: pr.name || u.user_metadata?.full_name || "", created: u.created_at, lastSignIn: u.last_sign_in_at, lastActive: last,
+      status: statusOf(u, last), plan: pr.plan || "free", plan_until: pr.plan_until || null, tokens: pr.tokens || 0, avatar: !!pr.avatar_path,
+      uses: N[u.id] || 0, waitlist: !!pr.waitlist_at, provider: u.app_metadata?.provider || "email" }; })
+    .sort((a, b) => (b.lastActive || b.created || "").localeCompare(a.lastActive || a.created || ""));
+}
+
+// ---------- Website: Besucherzahlen aus der Statistik-Datenbank (D1, gleiche wie src/stats.js der App) ----------
+let schemaOk = false;
+async function schema(db) {
+  if (schemaOk) return;
+  await db.batch([
+    db.prepare(`create table if not exists events (ts integer not null, day text not null, vid text not null, name text not null,
+      path text, ref text, src text, country text, device text, browser text, os text, lang text)`),
+    db.prepare("create index if not exists events_day on events (day, name)"),
+    db.prepare("create table if not exists salts (day text primary key, salt text not null)")]);
+  schemaOk = true;
+}
+const FUNNEL = ["pageview", "photo", "scan", "motif", "tattoo", "flash_save", "share", "print", "account_open", "login", "limit", "waitlist_join"];
+async function site(env, url) {
+  if (!env.DB) return json({ error: "Statistik-Datenbank nicht verbunden (D1-Bindung DB)" }, 503);
+  await schema(env.DB);
+  const days = Math.min(400, Math.max(1, +url.searchParams.get("days") || 30));
+  const from = new Date(Date.now() - (days - 1) * DAY).toISOString().slice(0, 10), db = env.DB;
+  const visits = "(select distinct day, vid from events where day >= ?1)"; // ein Besuch = ein Besucher an einem Tag
+  const top = col => db.prepare(`select ${col} k, count(distinct day || vid) n from events where day >= ?1 and name = 'pageview' and ${col} != '' group by ${col} order by n desc limit 10`).bind(from);
+  const [tot, series, funnel, live, ref, src, country, device, browser, os, path, lang] = await db.batch([
+    db.prepare(`select (select count(*) from ${visits}) visitors, (select count(*) from events where day >= ?1 and name = 'pageview') views`).bind(from),
+    db.prepare("select day, count(distinct vid) visitors, sum(name = 'pageview') views from events where day >= ?1 group by day order by day").bind(from),
+    db.prepare("select name, count(distinct day || vid) n from events where day >= ?1 group by name").bind(from),
+    db.prepare("select count(distinct vid) n from events where ts >= ?1").bind(Date.now() - 30 * 60000),
+    top("ref"), top("src"), top("country"), top("device"), top("browser"), top("os"), top("path"), top("lang")]);
+  const f = Object.fromEntries(funnel.results.map(r => [r.name, r.n]));
+  return json({ days, from, visitors: tot.results[0]?.visitors || 0, views: tot.results[0]?.views || 0, live: live.results[0]?.n || 0,
+    series: series.results, funnel: FUNNEL.map(k => ({ k, n: f[k] || 0 })),
+    top: { ref: ref.results, src: src.results, country: country.results, device: device.results, browser: browser.results, os: os.results, path: path.results, lang: lang.results } });
 }

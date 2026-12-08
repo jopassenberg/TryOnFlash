@@ -27,55 +27,94 @@ function confirmBox(title, text, ok = "Bestätigen", danger = false) {
     document.body.append(bg); bg.querySelector("[data-y]").focus();
   });
 }
-const setupHint = () => ""; // Verbindungsstatus steht unten in der Seitenleiste
+const num = n => (n ?? 0).toLocaleString("de-DE");
+const STATUS = { active: "Aktiv", idle: "Ruhend", inactive: "Inaktiv", unconfirmed: "Unbestätigt" };
+const STATUS_HINT = { active: "in den letzten 30 Tagen angemeldet oder etwas gemacht", idle: "seit 1 bis 6 Monaten nichts mehr", inactive: "seit über 6 Monaten nichts mehr", unconfirmed: "E-Mail eingegeben, aber nie bestätigt" };
+const statusTag = s => `<span class="status" title="${esc(STATUS_HINT[s] || "")}"><i class="dot ${s}"></i>${STATUS[s] || s}</span>`;
+function rel(ts) { // „vor 3 Tagen“
+  if (!ts) return "–"; const d = (Date.now() - new Date(ts)) / 1000;
+  if (d < 60) return "gerade eben"; if (d < 3600) return `vor ${Math.floor(d / 60)} Min.`; if (d < 86400) return `vor ${Math.floor(d / 3600)} Std.`;
+  const days = Math.floor(d / 86400); if (days < 31) return days === 1 ? "gestern" : `vor ${days} Tagen`;
+  const mo = Math.floor(days / 30.4); return mo < 12 ? `vor ${mo} ${mo === 1 ? "Monat" : "Monaten"}` : `vor ${Math.floor(mo / 12)} ${mo < 24 ? "Jahr" : "Jahren"}`;
+}
+const avatar = (u, lg) => `<span class="av${lg ? " lg" : ""}">${u.avatar ? `<img src="/api/users/${u.id}/avatar" alt="" loading="lazy">` : ""}${esc((u.name || u.email || "?").trim()[0] || "?")}</span>`;
+const stat = (label, v, dot = "") => `<div class="stat"><span>${dot ? `<i class="dot ${dot}"></i>` : ""}${label}</span><b>${typeof v === "number" ? num(v) : v}</b></div>`;
+const card = (title, inner, more = "") => `<div class="card"><div class="card-h"><h2>${title}</h2>${more}</div>${inner}</div>`;
+const err = e => `<div class="empty">${esc(e.message)}</div>`;
 
 // ---------- Ansichten ----------
 const VIEWS = {
   async home() {
-    main.innerHTML = `<div class="head"><div><h1>Übersicht</h1></div></div>${setupHint()}<div class="kpis" id="kpis"></div>
-      <div class="grid2"><div class="card"><h2>Neue Nutzer</h2><div id="dots"><div class="empty">Lädt …</div></div></div>
-      <div class="card"><h2>Letzte Änderungen</h2><div id="last"></div></div></div>`;
+    main.innerHTML = `<div class="head"><h1>Übersicht</h1></div><div class="grid3" id="groups"><div class="card"><div class="empty">Lädt …</div></div></div>
+      <div class="grid2 wide-l"><div class="card"><div class="card-h"><h2>Neue Nutzer</h2></div><div id="dots"></div></div>
+      <div class="card"><div class="card-h"><h2>Letzte Änderungen</h2><button class="more" data-go="audit">Alle</button></div><div id="last"></div></div></div>`;
+    main.querySelectorAll("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go));
     try {
-      const s = await api("/api/stats");
-      $("#kpis").innerHTML = [["Nutzer gesamt", s.users], ["Neu in 7 Tagen", s.new7], ["Unlimited", s.unlimited], ["Mit gekauften Credits", s.withTokens], ["Motive diesen Monat", s.usesThisMonth]]
-        .map(([t, v], i) => `<div class="kpi"><span>${i === 1 ? "<i></i>" : ""}${t}</span><b>${(v ?? 0).toLocaleString("de-DE")}</b></div>`).join("");
+      const s = await api("/api/stats"), b = s.byStatus || {};
+      $("#groups").innerHTML =
+        card("Nutzer", `<div class="stats">${stat("Gesamt", s.users)}${stat("Aktiv", b.active || 0, "active")}${stat("Neu (7 Tage)", s.new7)}${stat("Unbestätigt", b.unconfirmed || 0, "unconfirmed")}</div>`, `<button class="more" data-go="users">Ansehen</button>`) +
+        card("Website", s.visitors ? `<div class="stats">${stat("Besucher heute", s.visitors.today)}${stat("Besucher (7 Tage)", s.visitors.week)}</div>` : `<div class="hint">Statistik noch nicht verbunden</div>`, `<button class="more" data-go="site">Ansehen</button>`) +
+        card("Nutzung", `<div class="stats">${stat("Motive (Monat)", s.usesThisMonth)}${stat("Mit Credits", s.withTokens)}${stat("Unlimited", s.unlimited)}</div>`);
+      $("#groups").querySelectorAll("[data-go]").forEach(x => x.onclick = () => go(x.dataset.go));
       $("#dots").innerHTML = dotMonths(s.daily || {});
-    } catch (e) { $("#kpis").innerHTML = `<div class="empty">${esc(e.message)}</div>`; $("#dots").innerHTML = ""; }
-    try { const { audit } = await api("/api/audit"); $("#last").innerHTML = auditList(audit.slice(0, 6)); } catch (e) { $("#last").innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+    } catch (e) { $("#groups").innerHTML = `<div class="card">${err(e)}</div>`; }
+    try { const { audit } = await api("/api/audit"); $("#last").innerHTML = auditList(audit.slice(0, 6)); } catch (e) { $("#last").innerHTML = err(e); }
   },
 
-  async users() {
-    main.innerHTML = `<div class="head"><div><h1>Nutzer</h1></div>
-      <input class="input" id="q" placeholder="E-Mail, Name oder ID" style="width:min(340px,100%)" autocomplete="off"></div>${setupHint()}
-      <div class="card"><div id="list"><div class="empty">Lädt …</div></div></div>`;
-    let t = 0; const load = async () => {
-      try { const { users } = await api("/api/users?q=" + encodeURIComponent($("#q").value.trim()));
-        $("#list").innerHTML = users.length ? `<table><thead><tr><th>E-Mail</th><th class="hide-sm">Name</th><th>Tarif</th><th>Credits</th><th class="hide-sm">Registriert</th><th class="hide-sm">Zuletzt aktiv</th></tr></thead><tbody>${users.map(u => `
-          <tr data-id="${u.id}"><td>${esc(u.email)}</td><td class="hide-sm muted">${esc(u.name || "–")}</td><td>${planTag(u)}</td><td class="num">${u.tokens ?? 0}</td><td class="hide-sm muted">${day(u.created)}</td><td class="hide-sm muted">${day(u.last)}</td></tr>`).join("")}</tbody></table>`
-          : `<div class="empty">Keine Nutzer gefunden</div>`;
-        $("#list").querySelectorAll("tr[data-id]").forEach(tr => tr.onclick = () => userDrawer(tr.dataset.id));
-      } catch (e) { $("#list").innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+  async site() {
+    const st = { days: +(sessionStorage.getItem("site-days") || 30) };
+    main.innerHTML = `<div class="head"><h1>Website</h1><div class="seg" id="range">${[[1, "Heute"], [7, "7 Tage"], [30, "30 Tage"], [90, "90 Tage"]].map(([d, t]) => `<button data-d="${d}" aria-pressed="${d === st.days}">${t}</button>`).join("")}</div></div>
+      <div id="site"><div class="card"><div class="empty">Lädt …</div></div></div>`;
+    $("#range").querySelectorAll("button").forEach(b => b.onclick = () => { st.days = +b.dataset.d; sessionStorage.setItem("site-days", st.days); $("#range").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); load(); });
+    const load = async () => {
+      try { const r = await api("/api/site?days=" + st.days); $("#site").innerHTML = siteHTML(r); bindTips($("#site")); }
+      catch (e) { $("#site").innerHTML = `<div class="card">${err(e)}</div>`; }
     };
-    $("#q").oninput = () => { clearTimeout(t); t = setTimeout(load, 300); }; load();
+    load();
   },
+
+  async users(filter) {
+    const st = { s: filter || sessionStorage.getItem("users-status") || "", q: "" }; let data = null;
+    main.innerHTML = `<div class="head"><h1>Nutzer</h1><label class="search"><svg class="ic"><use href="#i-search"/></svg><input class="input" id="q" placeholder="E-Mail, Name oder ID" autocomplete="off"></label></div>
+      <div class="toolbar"><div class="chips" id="uChips"></div></div>
+      <div class="card"><div id="list"><div class="empty">Lädt …</div></div></div>`;
+    const render = () => {
+      const c = data.counts;
+      $("#uChips").innerHTML = [["", "Alle", c.all], ...["active", "idle", "inactive", "unconfirmed"].map(k => [k, STATUS[k], c[k] || 0])]
+        .map(([k, t, n]) => `<button class="chip" data-s="${k}" aria-pressed="${st.s === k}" title="${esc(STATUS_HINT[k] || "")}">${k ? `<i class="dot ${k}"></i>` : ""}${t} <small>${num(n)}</small></button>`).join("");
+      $("#uChips").querySelectorAll("[data-s]").forEach(b => b.onclick = () => { st.s = b.dataset.s; sessionStorage.setItem("users-status", st.s); render(); });
+      const list = data.users.filter(u => !st.s || u.status === st.s);
+      $("#list").innerHTML = list.length ? `<div class="tbl"><table><thead><tr><th>Person</th><th>Status</th><th class="hide-sm">Tarif</th><th class="num hide-sm">Credits</th><th class="num hide-sm">Motive</th><th class="hide-sm">Zuletzt aktiv</th><th class="hide-sm">Registriert</th></tr></thead><tbody>${list.map(u => `
+        <tr class="link" data-id="${u.id}"><td><div class="person">${avatar(u)}<span><b>${esc(u.email)}</b>${u.name ? `<small>${esc(u.name)}</small>` : ""}</span></div></td>
+        <td>${statusTag(u.status)}</td><td class="hide-sm">${planTag(u)}</td><td class="num hide-sm">${num(u.tokens)}</td><td class="num hide-sm muted">${num(u.uses)}</td>
+        <td class="hide-sm muted" title="${date(u.lastActive)}">${rel(u.lastActive)}</td><td class="hide-sm muted">${day(u.created)}</td></tr>`).join("")}</tbody></table></div>`
+        : `<div class="empty">Keine Nutzer gefunden</div>`;
+      $("#list").querySelectorAll("tr[data-id]").forEach(tr => tr.onclick = () => go("user/" + tr.dataset.id));
+    };
+    let t = 0; const load = async () => { try { data = await api("/api/users?q=" + encodeURIComponent(st.q)); render(); } catch (e) { $("#list").innerHTML = err(e); } };
+    $("#q").oninput = () => { clearTimeout(t); t = setTimeout(() => { st.q = $("#q").value.trim(); load(); }, 300); };
+    load();
+  },
+
+  async user(id) { return userPage(id); },
 
   async packages() {
-    main.innerHTML = `<div class="head"><div><h1>Credits &amp; Pakete</h1></div><span class="tag ${ME?.mode === "live" ? "bad" : "warn"}">${ME?.stripe ? (ME.mode === "live" ? "Stripe Live" : "Stripe Testmodus") : "Stripe nicht verbunden"}</span></div>${setupHint()}
-      <div class="card"><h2>Aktive Pakete</h2><div id="pk"><div class="empty">Lädt …</div></div></div>
-      <div class="card"><h2>Neues Paket</h2>
+    main.innerHTML = `<div class="head"><h1>Credits &amp; Pakete</h1><span class="tag ${ME?.mode === "live" ? "bad" : "warn"}">${ME?.stripe ? (ME.mode === "live" ? "Stripe Live" : "Stripe Testmodus") : "Stripe nicht verbunden"}</span></div>
+      <div class="card"><div class="card-h"><h2>Aktive Pakete</h2></div><div id="pk"><div class="empty">Lädt …</div></div></div>
+      <div class="card"><div class="card-h"><h2>Neues Paket</h2></div>
         <div class="row" style="align-items:end">
           <div class="field" style="flex:2;min-width:180px"><label>Name (sieht der Kunde)</label><input class="input" id="pName" placeholder="10 Credits"></div>
           <div class="field"><label>Credits</label><input class="input" id="pCredits" type="number" min="1" max="1000" value="10" style="width:110px"></div>
           <div class="field"><label>Endpreis in €</label><input class="input" id="pAmount" type="number" min=".5" step=".01" value="4.99" style="width:140px"></div>
           <button class="btn primary" id="pCreate">Anlegen</button></div></div>`;
     const load = async () => { try { const { packages } = await api("/api/stripe/packages");
-      $("#pk").innerHTML = packages.length ? `<table><thead><tr><th>Name</th><th>Credits</th><th>Preis</th><th class="hide-sm">Pro Credit</th><th class="hide-sm">Stripe-ID</th><th></th></tr></thead><tbody>${packages.map(x => `
-        <tr><td>${esc(x.name)}</td><td class="num">${x.credits}</td><td class="num">${eur(x.price?.amount, x.price?.currency)}</td><td class="num hide-sm muted">${x.price ? eur(Math.round(x.price.amount / x.credits)) : "–"}</td><td class="hide-sm muted">${esc(x.id)}</td><td style="text-align:right"><button class="btn danger" data-arch="${esc(x.id)}" data-name="${esc(x.name)}">Archivieren</button></td></tr>`).join("")}</tbody></table>`
+      $("#pk").innerHTML = packages.length ? `<div class="tbl"><table><thead><tr><th>Name</th><th class="num">Credits</th><th class="num">Preis</th><th class="num hide-sm">Pro Credit</th><th class="hide-sm">Stripe-ID</th><th></th></tr></thead><tbody>${packages.map(x => `
+        <tr><td>${esc(x.name)}</td><td class="num">${x.credits}</td><td class="num">${eur(x.price?.amount, x.price?.currency)}</td><td class="num hide-sm muted">${x.price ? eur(Math.round(x.price.amount / x.credits)) : "–"}</td><td class="hide-sm muted">${esc(x.id)}</td><td style="text-align:right"><button class="btn danger" data-arch="${esc(x.id)}" data-name="${esc(x.name)}">Archivieren</button></td></tr>`).join("")}</tbody></table></div>`
         : `<div class="empty">Noch keine Pakete</div>`;
       $("#pk").querySelectorAll("[data-arch]").forEach(b => b.onclick = async e => { e.stopPropagation();
         if (!await confirmBox("Paket archivieren?", `„${esc(b.dataset.name)}“ ist danach nicht mehr kaufbar. Bereits gekaufte Credits bleiben.`, "Archivieren", true)) return;
         try { await api(`/api/stripe/packages/${b.dataset.arch}/archive`, {}); toast("Paket archiviert"); load(); } catch (er) { toast(er.message, true); } });
-    } catch (e) { $("#pk").innerHTML = `<div class="empty">${esc(e.message)}</div>`; } };
+    } catch (e) { $("#pk").innerHTML = err(e); } };
     $("#pCreate").onclick = async () => {
       const name = $("#pName").value.trim() || `${$("#pCredits").value} Credits`, credits = +$("#pCredits").value, amount = +$("#pAmount").value;
       if (!await confirmBox("Paket anlegen?", `<b>${esc(name)}</b>: ${credits} Credits für ${eur(Math.round(amount * 100))} in ${ME?.mode === "live" ? "<b>Stripe Live</b> (echte Zahlungen)" : "Stripe Testmodus"}.`, "Anlegen")) return;
@@ -85,22 +124,22 @@ const VIEWS = {
   },
 
   async payments() {
-    main.innerHTML = `<div class="head"><div><h1>Zahlungen</h1></div></div>${setupHint()}<div class="card"><div id="pay"><div class="empty">Lädt …</div></div></div>`;
+    main.innerHTML = `<div class="head"><h1>Zahlungen</h1></div><div class="card"><div id="pay"><div class="empty">Lädt …</div></div></div>`;
     try { const { payments } = await api("/api/stripe/payments");
-      $("#pay").innerHTML = payments.length ? `<table><thead><tr><th>Datum</th><th>E-Mail</th><th>Betrag</th><th>Status</th></tr></thead><tbody>${payments.map(x => `
-        <tr><td class="muted">${date(x.created)}</td><td>${esc(x.email || "–")}</td><td class="num">${eur(x.amount, x.currency)}</td><td>${x.status === "paid" ? '<span class="tag ok">bezahlt</span>' : `<span class="tag">${esc(x.status)}</span>`}</td></tr>`).join("")}</tbody></table>`
+      $("#pay").innerHTML = payments.length ? `<div class="tbl"><table><thead><tr><th>Datum</th><th>E-Mail</th><th class="num">Betrag</th><th>Status</th></tr></thead><tbody>${payments.map(x => `
+        <tr><td class="muted">${date(x.created)}</td><td>${esc(x.email || "–")}</td><td class="num">${eur(x.amount, x.currency)}</td><td>${x.status === "paid" ? '<span class="tag ok">bezahlt</span>' : `<span class="tag">${esc(x.status)}</span>`}</td></tr>`).join("")}</tbody></table></div>`
         : `<div class="empty">Noch keine Zahlungen</div>`;
-    } catch (e) { $("#pay").innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+    } catch (e) { $("#pay").innerHTML = err(e); }
   },
 
   async docs() {
     const st = { cat: "", year: "", q: "", trash: false };
-    main.innerHTML = `<div class="head"><div><h1>Dokumente</h1></div>
-      <div class="row"><input class="input" id="dq" placeholder="Suchen: Titel, Notiz, Stichwort" style="width:min(300px,100%)" autocomplete="off">
-      <button class="btn primary" id="dUp">Hochladen</button><input type="file" id="dFile" multiple accept="application/pdf,image/jpeg,image/png,image/webp" hidden></div></div>${setupHint()}
-      <div class="row" style="justify-content:space-between"><div class="chips" id="dCats"></div>
-        <div class="row"><select class="input" id="dYear" style="height:34px;border-radius:var(--r-in)"><option value="">Alle Jahre</option></select>
-        <button class="chip" id="dTrash" aria-pressed="false">Papierkorb</button></div></div>
+    main.innerHTML = `<div class="head"><h1>Dokumente</h1>
+      <div class="row"><label class="search"><svg class="ic"><use href="#i-search"/></svg><input class="input" id="dq" placeholder="Titel, Notiz, Stichwort" autocomplete="off"></label>
+      <button class="btn primary" id="dUp"><svg class="ic"><use href="#i-upload"/></svg>Hochladen</button><input type="file" id="dFile" multiple accept="application/pdf,image/jpeg,image/png,image/webp" hidden></div></div>
+      <div class="toolbar"><div class="chips" id="dCats"></div>
+        <div class="row"><select class="chip" id="dYear"><option value="">Alle Jahre</option></select>
+        <button class="chip" id="dTrash" aria-pressed="false"><svg class="ic" style="width:15px;height:15px"><use href="#i-trash-can"/></svg>Papierkorb</button></div></div>
       <div class="card drop" id="dDrop"><div id="dList"><div class="empty">Lädt …</div></div></div>`;
     const load = async () => {
       const qs = new URLSearchParams({ q: st.q, cat: st.cat, year: st.year, trash: st.trash ? "1" : "" });
@@ -112,7 +151,7 @@ const VIEWS = {
         $("#dList").innerHTML = r.docs.length ? `<div class="docs">${r.docs.map(docRow).join("")}</div>`
           : `<div class="empty">${st.trash ? "Papierkorb ist leer" : st.q || st.cat || st.year ? "Nichts gefunden" : "Noch keine Dokumente. Zieh Dateien hierher oder tippe auf „Hochladen“."}</div>`;
         $("#dList").querySelectorAll("[data-doc]").forEach(b => b.onclick = () => docDrawer(r.docs.find(d => d.id === b.dataset.doc), load));
-      } catch (e) { $("#dList").innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+      } catch (e) { $("#dList").innerHTML = err(e); }
     };
     let t = 0; $("#dq").oninput = () => { clearTimeout(t); t = setTimeout(() => { st.q = $("#dq").value.trim(); load(); }, 300); };
     $("#dYear").onchange = () => { st.year = $("#dYear").value; load(); };
@@ -126,10 +165,107 @@ const VIEWS = {
   },
 
   async audit() {
-    main.innerHTML = `<div class="head"><div><h1>Protokoll</h1></div></div><div class="card"><div id="au"><div class="empty">Lädt …</div></div></div>`;
-    try { const { audit } = await api("/api/audit"); $("#au").innerHTML = auditTable(audit); } catch (e) { $("#au").innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+    main.innerHTML = `<div class="head"><h1>Protokoll</h1></div><div class="card"><div id="au"><div class="empty">Lädt …</div></div></div>`;
+    try { const { audit } = await api("/api/audit"); $("#au").innerHTML = auditTable(audit); } catch (e) { $("#au").innerHTML = err(e); }
   },
 };
+
+// ---------- Website: Diagramm, Schritte, Top-Listen ----------
+const STEPS = { pageview: "Seite geöffnet", photo: "Foto geladen", scan: "Scan gestartet", motif: "Motiv geladen", tattoo: "Tattoo gestochen", flash_save: "Flash gespeichert",
+  share: "Link geteilt", print: "Drucken geöffnet", account_open: "Anmelden geöffnet", login: "Angemeldet", limit: "Gratis-Limit erreicht", waitlist_join: "Warteliste" };
+const REGION = (() => { try { return new Intl.DisplayNames(["de"], { type: "region" }); } catch { return null; } })();
+const LANG = (() => { try { return new Intl.DisplayNames(["de"], { type: "language" }); } catch { return null; } })();
+const nice = { country: k => { try { return REGION?.of(k.toUpperCase()) || k; } catch { return k; } }, lang: k => { try { return LANG?.of(k) || k; } catch { return k; } } };
+function siteHTML(r) {
+  const days = []; for (let i = r.days - 1; i >= 0; i--) days.push(new Date(Date.now() - i * 864e5).toISOString().slice(0, 10));
+  const by = Object.fromEntries(r.series.map(x => [x.day, x])), max = Math.max(1, ...r.series.map(x => x.visitors));
+  const chart = r.days === 1 ? "" : card("Besucher pro Tag", `<div class="chart">${days.map(d => { const v = by[d]?.visitors || 0;
+      return `<div class="b${v ? "" : " zero"}" data-tip="${day(d)} · ${num(v)} Besucher · ${num(by[d]?.views || 0)} Aufrufe"><i style="height:${v ? Math.max(2, v / max * 100) : 1}%"></i></div>`; }).join("")}</div>
+      <div class="axis"><span>${day(days[0])}</span><span>${day(days.at(-1))}</span></div>`);
+  const base = r.funnel.find(x => x.k === "pageview")?.n || 0;
+  const funnel = card("Was Besucher machen", r.visitors ? `<div class="bars funnel">${r.funnel.filter(x => x.n || ["pageview", "photo", "scan", "tattoo"].includes(x.k)).map(x => {
+      const p = base ? x.n / base : 0; return `<div class="r" style="--w:${Math.max(p * 100, x.n ? 1 : 0)}%"><span>${STEPS[x.k] || x.k}</span><b>${num(x.n)}<small>${base ? Math.round(p * 100) + " %" : ""}</small></b></div>`; }).join("")}</div>` : `<div class="empty">Noch keine Daten</div>`);
+  const list = (title, rows, f = x => x) => { const m = Math.max(1, ...rows.map(x => x.n));
+    return card(title, rows.length ? `<div class="bars">${rows.map(x => `<div class="r" style="--w:${x.n / m * 100}%"><span title="${esc(f(x.k))}">${esc(f(x.k))}</span><b>${num(x.n)}</b></div>`).join("")}</div>` : `<div class="empty">Noch keine Daten</div>`); };
+  const t = r.top;
+  return `<div style="display:grid;gap:16px">
+    <div class="kpis">${stat("Besucher", r.visitors)}${stat("Seitenaufrufe", r.views)}${stat("Aufrufe pro Besucher", r.visitors ? (r.views / r.visitors).toLocaleString("de-DE", { maximumFractionDigits: 1 }) : "–")}${stat("Gerade online", r.live, r.live ? "active" : "")}</div>
+    ${r.days === 1 ? funnel : `<div class="grid2 wide-l">${chart}${funnel}</div>`}
+    <div class="grid3">${list("Herkunft", t.ref.map(x => ({ ...x, k: x.k })))}${list("Länder", t.country, nice.country)}${list("Geräte", t.device)}
+      ${list("Seiten", t.path)}${list("Browser", t.browser)}${list("Systeme", t.os)}${t.src.length ? list("Kampagnen (utm_source)", t.src) : ""}${list("Sprachen", t.lang, nice.lang)}</div>
+    <p class="hint">Gezählt ohne Cookies: ein Besucher pro Tag und Gerät. Wer „Do Not Track“ eingeschaltet hat, wird nicht gezählt.</p></div>`;
+}
+let tipEl = null;
+function bindTips(root) {
+  root.querySelectorAll("[data-tip]").forEach(el => {
+    el.onmouseenter = () => { tipEl ||= Object.assign(document.createElement("div"), { className: "tip" }); tipEl.textContent = el.dataset.tip; document.body.append(tipEl);
+      const b = el.getBoundingClientRect(); tipEl.style.left = b.left + b.width / 2 + "px"; tipEl.style.top = Math.max(b.top, b.bottom - b.height) + "px";
+      const bar = el.querySelector("i"); if (bar) tipEl.style.top = bar.getBoundingClientRect().top + "px"; };
+    el.onmouseleave = () => tipEl?.remove();
+  });
+}
+
+// ---------- Nutzer-Detailseite ----------
+async function userPage(id) {
+  main.innerHTML = `<button class="back" id="back"><svg class="ic"><use href="#i-arrow--left"/></svg>Nutzer</button><div class="card"><div class="empty">Lädt …</div></div>`;
+  $("#back").onclick = () => go("users");
+  let u; try { u = await api(`/api/users/${id}`); } catch (e) { main.lastElementChild.innerHTML = err(e); return; }
+  const p = u.profile || {}, unl = p.plan === "unlimited" && (!p.plan_until || new Date(p.plan_until) > new Date());
+  const SRC = { free: "gratis", token: "mit Credit", unlimited: "Unlimited" };
+  const evs = [
+    { t: u.created, c: "", x: "Konto angelegt (E-Mail eingegeben)" },
+    u.confirmed && { t: u.confirmed, c: "g", x: "E-Mail bestätigt" },
+    u.lastSignIn && { t: u.lastSignIn, c: "g", x: "Letzte Anmeldung" },
+    p.waitlist_at && { t: p.waitlist_at, c: "", x: "Auf die Warteliste eingetragen" },
+    ...u.uses.map(m => ({ t: m.created_at, c: "c", x: `Motiv gestochen (${SRC[m.source] || m.source})` })),
+    ...u.stencils.map(s => ({ t: s.created_at, c: "", x: `Stencil gesichert: ${esc(s.name)}` })),
+    ...u.audit.map(a => ({ t: a.created_at, c: "", x: `Admin: ${esc(ACTIONS[a.action] || a.action)} · ${auditText(a)}` })),
+  ].filter(Boolean).sort((a, b) => new Date(b.t) - new Date(a.t));
+  const evHTML = list => list.map(e => `<div class="ev"><i class="${e.c}"></i><span>${e.x}</span><time title="${date(e.t)}">${day(e.t)}</time></div>`).join("");
+  main.innerHTML = `<button class="back" id="back"><svg class="ic"><use href="#i-arrow--left"/></svg>Nutzer</button>
+    <div class="uhead">${avatar({ ...u, name: p.name }, true)}<div><h1>${esc(u.email)}</h1><p>${statusTag(u.status)}${p.name ? `<span>${esc(p.name)}</span>` : ""}<span class="muted">zuletzt aktiv ${rel(u.lastActive)}</span></p></div></div>
+    <div class="kpis">${stat("Credits", p.tokens ?? 0)}${stat("Tarif", unl ? "Unlimited" : "Free")}${stat("Motive gesamt", u.uses.length)}${stat("Stencils", u.stencils.length)}</div>
+    <div class="grid2 wide-l">
+      <div style="display:grid;gap:16px">
+        <details class="card" open><summary><h2>Verlauf</h2><svg class="ic"><use href="#i-chevron--down"/></svg></summary><div class="in"><div class="timeline" id="tl">${evHTML(evs.slice(0, 15))}</div>
+          ${evs.length > 15 ? `<button class="btn secondary" id="tlMore">Alle ${evs.length} Einträge zeigen</button>` : ""}</div></details>
+        <details class="card"><summary><h2>Stencils <span class="muted">${u.stencils.length}</span></h2><svg class="ic"><use href="#i-chevron--down"/></svg></summary><div class="in">
+          ${u.stencils.length ? `<div class="tbl"><table><thead><tr><th>Name</th><th>Gesichert</th><th>Geändert</th></tr></thead><tbody>${u.stencils.map(s => `<tr><td>${esc(s.name)}</td><td class="muted">${day(s.created_at)}</td><td class="muted">${day(s.updated_at)}</td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">Keine gesicherten Stencils</div>`}</div></details>
+        <details class="card"><summary><h2>Konto</h2><svg class="ic"><use href="#i-chevron--down"/></svg></summary><div class="in">
+          <dl class="info"><div><dt>Status</dt><dd>${statusTag(u.status)}</dd></div><div><dt>Angelegt</dt><dd>${date(u.created)}</dd></div><div><dt>E-Mail bestätigt</dt><dd>${u.confirmed ? date(u.confirmed) : "nein"}</dd></div>
+          <div><dt>Letzte Anmeldung</dt><dd>${date(u.lastSignIn)}</dd></div><div><dt>Zuletzt aktiv</dt><dd>${date(u.lastActive)}</dd></div><div><dt>Anmeldung über</dt><dd>${esc((u.providers.length ? u.providers : [u.provider || "email"]).map(x => x === "email" ? "E-Mail-Code" : x === "google" ? "Google" : x).join(", "))}</dd></div>
+          <div><dt>Warteliste</dt><dd>${p.waitlist_at ? "seit " + day(p.waitlist_at) : "nein"}</dd></div><div><dt>ID</dt><dd class="muted">${esc(u.id)}</dd></div></dl></div></details>
+      </div>
+      <div style="display:grid;gap:16px">
+        <div class="card"><div class="card-h"><h2>Credits vergeben</h2></div>
+          <div class="row"><div class="stepper"><button data-d="-1" aria-label="Weniger">−</button><input id="cAmt" type="number" value="5" min="1" max="10000"><button data-d="1" aria-label="Mehr">+</button></div>
+            <div class="seg" id="cDir"><button aria-pressed="true" data-v="1">Gutschreiben</button><button aria-pressed="false" data-v="-1">Abziehen</button></div></div>
+          <div class="field"><label>Grund (steht im Protokoll)</label><input class="input" id="cWhy" placeholder="z. B. Kulanz nach Support-Anfrage"></div>
+          <button class="btn primary" id="cGo">Credits buchen</button></div>
+        <div class="card"><div class="card-h"><h2>Tarif</h2></div>
+          <div class="seg" id="uMode" style="justify-self:start"><button data-v="free" aria-pressed="${!unl}">Free</button><button data-v="unlimited" aria-pressed="${unl}">Unlimited</button></div>
+          <div class="field" id="uUntilF"><label>Bis (leer = unbegrenzt)</label><input class="input" id="uUntil" type="date" value="${p.plan_until ? p.plan_until.slice(0, 10) : ""}"></div>
+          <div class="field"><label>Grund (steht im Protokoll)</label><input class="input" id="uWhy" placeholder="z. B. Artist-Partner, Testphase"></div>
+          <button class="btn primary" id="uGo">Tarif speichern</button></div>
+      </div></div>`;
+  $("#back").onclick = () => go("users");
+  $("#tlMore") && ($("#tlMore").onclick = e => { $("#tl").innerHTML = evHTML(evs); e.target.remove(); });
+  main.querySelectorAll(".stepper button").forEach(b => b.onclick = () => { const i = $("#cAmt"); i.value = Math.max(1, (+i.value || 0) + +b.dataset.d); });
+  const seg = (sel, cb) => main.querySelectorAll(sel + " button").forEach(b => b.onclick = () => { main.querySelectorAll(sel + " button").forEach(x => x.setAttribute("aria-pressed", x === b)); cb?.(b.dataset.v); });
+  seg("#cDir"); seg("#uMode", v => { $("#uUntilF").hidden = v !== "unlimited"; }); $("#uUntilF").hidden = !unl;
+  $("#cGo").onclick = async () => {
+    const dir = +main.querySelector("#cDir [aria-pressed=true]").dataset.v, n = Math.trunc(+$("#cAmt").value), reason = $("#cWhy").value.trim();
+    if (!(n >= 1)) return toast("Bitte eine Menge angeben", true); if (reason.length < 3) return toast("Bitte einen Grund angeben", true);
+    if (!await confirmBox(dir > 0 ? "Credits gutschreiben?" : "Credits abziehen?", `${dir > 0 ? "+" : "−"}${n} Credits für <b>${esc(u.email)}</b>.`, "Buchen", dir < 0)) return;
+    try { const r = await api(`/api/users/${id}/credits`, { delta: dir * n, reason }); toast(`Gebucht, jetzt ${r.tokens} Credits`); userPage(id); } catch (e) { toast(e.message, true); }
+  };
+  $("#uGo").onclick = async () => {
+    const plan = main.querySelector("#uMode [aria-pressed=true]").dataset.v, until = plan === "unlimited" ? $("#uUntil").value : "", reason = $("#uWhy").value.trim();
+    if (reason.length < 3) return toast("Bitte einen Grund angeben", true);
+    if (!await confirmBox("Tarif ändern?", `<b>${esc(u.email)}</b> bekommt ${plan === "unlimited" ? "Unlimited" + (until ? " bis " + day(until) : " ohne Enddatum") : "wieder Free"}.`, "Speichern")) return;
+    try { await api(`/api/users/${id}/plan`, { plan, until: until ? until + "T23:59:59Z" : null, reason }); toast("Tarif gespeichert"); userPage(id); } catch (e) { toast(e.message, true); }
+  };
+}
 
 // Punktraster: 3 Monate, je Monat eine Reihe mit einem Punkt pro Tag
 function dotMonths(daily) {
@@ -228,53 +364,24 @@ function docDrawer(d, reload) {
   if ($("#eRest")) $("#eRest").onclick = () => mv("restore", "Wiederhergestellt");
 }
 
-// ---------- Nutzer-Detail: Credits und Unlimited ----------
-async function userDrawer(id) {
-  const bg = Object.assign(document.createElement("div"), { className: "drawer-bg" }), dr = Object.assign(document.createElement("aside"), { className: "drawer" });
-  const close = () => { bg.remove(); dr.remove(); }; bg.onclick = close; document.body.append(bg, dr);
-  dr.innerHTML = `<div class="empty">Lädt …</div>`;
-  let u; try { u = await api(`/api/users/${id}`); } catch (e) { dr.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
-  const p = u.profile || {}, unl = p.plan === "unlimited" && (!p.plan_until || new Date(p.plan_until) > new Date());
-  dr.innerHTML = `<div class="top"><div><h3>${esc(u.email)}</h3><p class="muted">${esc(p.name || "ohne Namen")}</p></div><button class="x" aria-label="Schließen">✕</button></div>
-    <dl class="info"><div><dt>Tarif</dt><dd>${planTag(p)}</dd></div><div><dt>Gekaufte Credits</dt><dd>${p.tokens ?? 0}</dd></div><div><dt>Gesicherte Stencils</dt><dd>${u.stencils}</dd></div>
-      <div><dt>Motive genutzt</dt><dd>${u.uses}</dd></div><div><dt>Anmeldung über</dt><dd>${esc(u.provider || "E-Mail")}</dd></div><div><dt>Registriert</dt><dd>${date(u.created)}</dd></div><div><dt>Zuletzt aktiv</dt><dd>${date(u.last)}</dd></div></dl>
-    <div class="box"><h4>Credits vergeben</h4>
-      <div class="row"><div class="stepper"><button data-d="-1" aria-label="Weniger">−</button><input id="cAmt" type="number" value="5" min="1" max="10000"><button data-d="1" aria-label="Mehr">+</button></div>
-        <div class="seg" id="cDir"><button aria-pressed="true" data-v="1">Gutschreiben</button><button aria-pressed="false" data-v="-1">Abziehen</button></div></div>
-      <div class="field"><label>Grund (steht im Protokoll)</label><input class="input" id="cWhy" placeholder="z. B. Kulanz nach Support-Anfrage"></div>
-      <button class="btn primary" id="cGo">Credits buchen</button></div>
-    <div class="box"><h4>Unlimited</h4>
-      <div class="seg" id="uMode"><button data-v="free" aria-pressed="${!unl}">Free</button><button data-v="unlimited" aria-pressed="${unl}">Unlimited</button></div>
-      <div class="field" id="uUntilF"><label>Bis (leer = unbegrenzt)</label><input class="input" id="uUntil" type="date" value="${p.plan_until ? p.plan_until.slice(0, 10) : ""}"></div>
-      <div class="field"><label>Grund (steht im Protokoll)</label><input class="input" id="uWhy" placeholder="z. B. Artist-Partner, Testphase"></div>
-      <button class="btn primary" id="uGo">Tarif speichern</button></div>
-    <div class="card" style="padding:0;background:none"><h2>Verlauf</h2>${auditTable(u.audit)}</div>`;
-  dr.querySelector(".x").onclick = close;
-  dr.querySelectorAll(".stepper button").forEach(b => b.onclick = () => { const i = $("#cAmt"); i.value = Math.max(1, (+i.value || 0) + +b.dataset.d); });
-  const seg = (sel, cb) => dr.querySelectorAll(sel + " button").forEach(b => b.onclick = () => { dr.querySelectorAll(sel + " button").forEach(x => x.setAttribute("aria-pressed", x === b)); cb?.(b.dataset.v); });
-  seg("#cDir"); seg("#uMode", v => { $("#uUntilF").hidden = v !== "unlimited"; }); $("#uUntilF").hidden = !unl;
-  $("#cGo").onclick = async () => {
-    const dir = +dr.querySelector("#cDir [aria-pressed=true]").dataset.v, n = Math.trunc(+$("#cAmt").value), reason = $("#cWhy").value.trim();
-    if (!(n >= 1)) return toast("Bitte eine Menge angeben", true); if (reason.length < 3) return toast("Bitte einen Grund angeben", true);
-    if (!await confirmBox(dir > 0 ? "Credits gutschreiben?" : "Credits abziehen?", `${dir > 0 ? "+" : "−"}${n} Credits für <b>${esc(u.email)}</b>.`, "Buchen", dir < 0)) return;
-    try { const r = await api(`/api/users/${id}/credits`, { delta: dir * n, reason }); toast(`Gebucht, jetzt ${r.tokens} Credits`); close(); userDrawer(id); if ($("#q")) VIEWS.users(); } catch (e) { toast(e.message, true); }
-  };
-  $("#uGo").onclick = async () => {
-    const plan = dr.querySelector("#uMode [aria-pressed=true]").dataset.v, until = plan === "unlimited" ? $("#uUntil").value : "", reason = $("#uWhy").value.trim();
-    if (reason.length < 3) return toast("Bitte einen Grund angeben", true);
-    if (!await confirmBox("Tarif ändern?", `<b>${esc(u.email)}</b> bekommt ${plan === "unlimited" ? "Unlimited" + (until ? " bis " + day(until) : " ohne Enddatum") : "wieder Free"}.`, "Speichern")) return;
-    try { await api(`/api/users/${id}/plan`, { plan, until: until ? until + "T23:59:59Z" : null, reason }); toast("Tarif gespeichert"); close(); userDrawer(id); } catch (e) { toast(e.message, true); }
-  };
-}
-
 // ---------- Start ----------
-function go(view) {
-  document.querySelectorAll("nav [data-view]").forEach(b => b.dataset.view === view ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
-  location.hash = view; VIEWS[view](); }
+function go(route) {
+  const [view, arg] = route.split("/"), v = VIEWS[view] ? view : "home";
+  document.querySelectorAll("nav [data-view]").forEach(b => b.dataset.view === (v === "user" ? "users" : v) ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
+  if (location.hash.slice(1) !== route) history.pushState(null, "", "#" + route);
+  document.body.classList.remove("menu"); tipEl?.remove(); scrollTo(0, 0); VIEWS[v](arg);
+}
 document.querySelectorAll("nav [data-view]").forEach(b => b.onclick = () => go(b.dataset.view));
+addEventListener("popstate", () => go(location.hash.slice(1) || "home"));
+$("#menuBtn").onclick = () => document.body.classList.add("menu"); $("#scrim").onclick = () => document.body.classList.remove("menu");
+// Hell/Dunkel (gespeichert in diesem Browser)
+const themeBtns = () => document.querySelectorAll("[data-theme-set]").forEach(b => b.setAttribute("aria-pressed", b.dataset.themeSet === document.documentElement.dataset.theme));
+document.querySelectorAll("[data-theme-set]").forEach(b => b.onclick = () => { document.documentElement.dataset.theme = b.dataset.themeSet; try { localStorage.setItem("stencit-admin-theme", b.dataset.themeSet); } catch {} themeBtns(); });
+themeBtns();
+addEventListener("error", e => { if (e.target?.matches?.(".av img")) e.target.remove(); }, true); // kein Profilbild: Anfangsbuchstabe bleibt
 (async () => {
   try { ME = await api("/api/me"); $("#me").textContent = ME.email;
-    $("#conn").innerHTML = `<span class="tag ${ME.supabase ? "ok" : "warn"}">Datenbank</span> <span class="tag ${ME.stripe ? (ME.mode === "live" ? "bad" : "ok") : "warn"}">Stripe${ME.stripe ? (ME.mode === "live" ? " live" : " test") : ""}</span>`; }
+    $("#conn").innerHTML = `<span class="tag ${ME.supabase ? "ok" : "warn"}">Datenbank</span><span class="tag ${ME.stripe ? (ME.mode === "live" ? "bad" : "ok") : "warn"}">Stripe${ME.stripe ? (ME.mode === "live" ? " live" : " test") : ""}</span>${ME.stats ? `<span class="tag ok">Statistik</span>` : ""}`; }
   catch { $("#me").textContent = "–"; }
-  go(VIEWS[location.hash.slice(1)] ? location.hash.slice(1) : "home");
+  go(location.hash.slice(1) || "home");
 })();

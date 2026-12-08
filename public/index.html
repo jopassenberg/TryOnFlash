@@ -1278,6 +1278,15 @@ const RENDER_MAX = LITE ? 1024 : MOBILE ? 1280 : 1600, PROC_MAX = LITE ? 512 : 6
 const DEPTH_SIDE = { webgpu: LITE ? 434 : MOBILE ? 518 : 812, wasm: LITE ? 364 : MOBILE ? 434 : 518 };
 
 const $ = s => document.querySelector(s);
+// Besucherzahlen ohne Cookies (Server: src/stats.js): meldet nur, welcher Schritt passiert ist – keine Fotos, keine Kennung,
+// nichts wird auf dem Gerät gespeichert. Nur auf stencit.com, nicht lokal oder in Vorschau-Versionen.
+const T_ON = location.hostname === "stencit.com", T_ONCE = new Set();
+function track(n, once = false) {
+  if (!T_ON || (once && T_ONCE.has(n))) return; T_ONCE.add(n);
+  try { const u = new URLSearchParams(location.search).get("utm_source") || "";
+    navigator.sendBeacon("/api/t", new Blob([JSON.stringify({ n, p: location.pathname, r: n === "pageview" ? document.referrer : "", u })], { type: "text/plain" })); } catch {}
+}
+track("pageview");
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const view = $("#view"), vctx = view.getContext("2d", { willReadFrequently: true });
 const overlay = $("#overlay"), octx = overlay.getContext("2d");
@@ -1377,7 +1386,7 @@ function scaled(img, max) {
   return c;
 }
 function loadPhoto(file) {
-  $("#camAsk").hidden = true;
+  $("#camAsk").hidden = true; track("photo");
   const img = new Image(), url = URL.createObjectURL(file);
   img.onload = () => { URL.revokeObjectURL(url); usePhoto(img); };
   img.onerror = () => { URL.revokeObjectURL(url); status("Bild nicht lesbar", "err"); };
@@ -1688,7 +1697,7 @@ async function say(text, min = 320) {
   status(text); sayAt = performance.now(); await frame();
 }
 async function analyse() {
-  setStep(2); scanStart(); const mark = st => ss.set("stencit-busy", st); mark("Modelle laden");
+  setStep(2); scanStart(); track("scan"); const mark = st => ss.set("stencit-busy", st); mark("Modelle laden");
   let stage = "Modell laden"; // named in the error message, so a failure points at its step
   try {
     sayAt = 0; await say("Scan wird vorbereitet …");
@@ -2405,7 +2414,7 @@ const TOOL_NOTE = {
   paint: "<b>Zurückholen</b> Über rote Stellen malen, die doch zum Motiv gehören. Sie werden wieder normal." };
 const canvasOf = (w, h) => Object.assign(document.createElement("canvas"), { width: w, height: h });
 function loadMotif(file) {
-  const img = new Image(), url = URL.createObjectURL(file);
+  track("motif"); const img = new Image(), url = URL.createObjectURL(file);
   img.onload = () => { URL.revokeObjectURL(url); openCut(scaled(img, MOBILE ? 1280 : 1600)); };
   img.onerror = () => { URL.revokeObjectURL(url); status("Bild nicht lesbar", "err"); };
   img.src = url;
@@ -3668,7 +3677,7 @@ async function stechenRun() {
   await say("Wird gestochen …"); await needleReveal(res, S.inkBox);
   S.local = S.inked = res;
   S.summary = summarise(); infoKey = ""; setInfo(false); updateInfo();
-  status(""); redraw(); updateInfo();
+  status(""); redraw(); updateInfo(); track("tattoo");
   maybeWaitlist();
 }
 // Age is fixed at "healed" (S.age); the renderer still supports fresh to aged (renderInk(t)).
@@ -3991,6 +4000,7 @@ async function flashRecord(c, meta, base) {
   return rec;
 }
 async function saveFlash(c, name, meta) {
+  track("flash_save");
   const rec = await flashRecord(c, meta, { id: crypto.randomUUID(), name, created: Date.now() });
   await putFlash(rec); FL.items.unshift(rec); renderFlashes(); cloudSave(rec);
 }
@@ -4205,6 +4215,7 @@ function bindProf() {
   };
 }
 function shareSheet() {
+  track("share");
   let ttl = 86400, dl = false;
   const ids = [...FL.sel], n = ids.length;
   sheet(`<h3>Link für ${n} Flash${n > 1 ? "es" : ""}</h3>
@@ -4599,6 +4610,7 @@ function emptyReason() {
 }
 // Der Dialog wird einmal gebaut; Antippen ändert nur Zustände und die Vorschau (feste Höhe): nichts springt.
 function printSheet(src = studioSrc()) {
+  track("print");
   if (SRC?.revoke) URL.revokeObjectURL(SRC.url); SRC = src;
   const box = $("#printSheet"), sw = (id, t, sub) => `<button class="sw" id="${id}" role="switch"><span class="t">${t}<small>${sub}</small></span><span class="track"></span></button>`;
   openSheet(box, `<div class="sheet-bg" data-close></div><div class="sheet" role="dialog" aria-label="Flash-Sheet">
@@ -4679,7 +4691,7 @@ const onWaitlist = () => !!ACC.profile?.waitlist_at;
 const lsGet = k => { try { return localStorage.getItem(k); } catch { return null; } }, lsSet = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} };
 async function joinWaitlist() {
   const c = await sb(); if (!c || !ACC.user) throw new Error("login");
-  const { data, error } = await c.rpc("join_waitlist", { consent: WL_TEXT }); if (error) throw error;
+  const { data, error } = await c.rpc("join_waitlist", { consent: WL_TEXT }); if (error) throw error; track("waitlist_join");
   ACC.profile = { ...(ACC.profile || {}), waitlist_at: data || new Date().toISOString() }; lsSet(WL_PENDING, null);
 }
 async function leaveWaitlist() {
@@ -4769,7 +4781,7 @@ async function acctInit() {
   const { data } = await c.auth.getSession(); await setUser(data.session?.user || null);
   c.auth.onAuthStateChange((ev, session) => { setUser(session?.user || null).then(() => {
     // Nach dem Anmelden das Anmelde-Fenster nur schließen (nicht neu öffnen): angemeldet gehört alles ins Konto-Panel
-    if (ev === "SIGNED_IN") { ACC.synced = false; if (!$("#flashesView").hidden) loadFlashes(); const sh = $("#acctSheet"); if (sh.querySelector(".sheet") && !sh.classList.contains("out") && !ACC.verifying) closeSheet(sh); }
+    if (ev === "SIGNED_IN") { track("login", true); ACC.synced = false; if (!$("#flashesView").hidden) loadFlashes(); const sh = $("#acctSheet"); if (sh.querySelector(".sheet") && !sh.classList.contains("out") && !ACC.verifying) closeSheet(sh); }
   }); });
 }
 async function setUser(u) {
@@ -4872,6 +4884,7 @@ function otpInput(code, close) {
   wait = 60; tick(); say(""); code.focus(); draw();
 }
 async function acctSheet(reason = "") {
+  track(reason ? "limit" : "account_open");
   const box = $("#acctSheet"), close = () => closeSheet(box);
   // Angemeldet: das alte schwarze Konto-Fenster nicht mehr zeigen, sondern das aktuelle Konto-Panel
   if (ACC.user) { if (box.querySelector(".sheet")) close(); if (reason === "quota") status("Deine Gratis-Credits für diesen Monat sind aufgebraucht.", "err"); openPanel(); return; }

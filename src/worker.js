@@ -6,8 +6,10 @@
 //   /api/share/:id/preview  optional chat preview (title, text, image) – NOT encrypted, the artist opts in (POST)
 //   /f/:id           the page a client opens (public/share.html); the key sits in the URL fragment
 //   /f/:id/og.jpg    the preview image for chat apps (iMessage, WhatsApp …)
+//   /api/t           Besucherzahlen ohne Cookies (src/stats.js)
+import { track } from "./stats.js";
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url);
     // Nur eine Adresse: die technische workers.dev-Adresse leitet dauerhaft auf stencit.com um
     // (Google-Anmeldung, Kamera-Erlaubnis und Speicher hängen an der Adresse). Vorschau-Versionen bleiben erreichbar.
@@ -16,6 +18,7 @@ export default {
       return Response.redirect("https://stencit.com" + url.pathname + url.search + url.hash, 301);
     if (url.pathname.startsWith("/hf/")) return modelFile(url);
     if (url.pathname.startsWith("/mp/")) return mediapipeFile(url);
+    if (url.pathname === "/api/t") return track(req, env, ctx, url);
     if (url.pathname === "/api/share" || url.pathname.startsWith("/api/share/")) return share(req, env, url);
     const og = url.pathname.match(/^\/f\/([A-Za-z0-9_-]{16,64})\/og\.jpg$/);
     if (og) return previewImage(env, og[1]);
