@@ -954,12 +954,15 @@
   /* Buttons */
   .btn { border-radius: var(--r-ctl); }
   .btn.lg { border-radius: 16px; }
-  /* Foto-Screen ebenfalls eckiger: Leiste unten, Werkzeug-Dock, Tabs, Konto-Knopf, Motiv-Fach. Nur der Kamera-Auslöser bleibt rund. */
-  .card > .panel, .tools, .tray { border-radius: 18px; }
-  .tools .views, .tabbar, .me-pill, .steps, .cuttools { border-radius: var(--r-ctl); }
-  .tools .views button, .tabbar button, .me-pill > *, .thumb, .card .chip { border-radius: var(--r-in); }
-  .card .btn, #panelCam .btn, .tools .btn { border-radius: var(--r-ctl); }
-  .motif-card { border-radius: 18px; } .motif-card .pic { border-radius: 13px; }
+  /* Kopfzeile und Editor-Leisten eckiger. Der Foto-Screen (Leiste, Motiv-Fach, Ebenen, Knöpfe im Bild) bleibt rund wie vorher. */
+  .tabbar, .me-pill, .steps, .cuttools { border-radius: var(--r-ctl); }
+  .tabbar button, .me-pill > *, .thumb { border-radius: var(--r-in); }
+  .card .btn, .card .chip, #panelCam .btn, .tools .btn { border-radius: var(--r-full); }
+  /* Foto-Screen: Leiste und Motiv-Fach aus Frost-Glas wie die Kamera-Knöpfe (durchscheinend, weichgezeichnet), nicht dunkel */
+  .tools, .tray, .motif-card { background: oklch(100% 0 0 / .16); -webkit-backdrop-filter: blur(20px) saturate(1.7); backdrop-filter: blur(20px) saturate(1.7); box-shadow: inset 0 0 0 1px oklch(100% 0 0 / .14); }
+  .tools .btn.soft-on { background: oklch(100% 0 0 / .16); } @media (hover: hover) { .tools .btn.soft-on:hover { background: oklch(100% 0 0 / .26); } }
+  /* Ebenen-Auswahl genau so hoch wie Kamera-Knopf und „Stechen“ (44 px) */
+  .tools .views { height: var(--h); padding: 3px; align-items: stretch; } .tools .views button { height: auto; border-radius: var(--r-full); }
   .btn.icon { border-radius: var(--r-ctl); }
   /* Kamera: Rahmen rund wie vorher, Knöpfe rund aus Frost-Glas (durchscheinend, weichgezeichnet), nicht schwarz */
   .cs, .cam-sq, .cam-card { border-radius: 50%; background: oklch(100% 0 0 / .16); color: #fff;
