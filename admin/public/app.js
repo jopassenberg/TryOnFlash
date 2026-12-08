@@ -5,7 +5,7 @@ const date = s => s ? new Date(typeof s === "number" ? s * 1000 : s).toLocaleStr
 const day = s => s ? new Date(s).toLocaleDateString("de-DE", { dateStyle: "medium" }) : "–";
 const eur = (c, cur = "eur") => c == null ? "–" : (c / 100).toLocaleString("de-DE", { style: "currency", currency: cur.toUpperCase() });
 const ACTIONS = { "credits.add": "Credits", "plan.set": "Tarif", "stripe.package.create": "Paket angelegt", "stripe.package.archive": "Paket archiviert",
-  "doc.upload": "Dokument hochgeladen", "doc.edit": "Dokument geändert", "doc.trash": "Dokument im Papierkorb", "doc.restore": "Dokument wiederhergestellt" };
+  "credits.purchase": "Kauf", "credits.refund": "Erstattung", "doc.upload": "Dokument hochgeladen", "doc.edit": "Dokument geändert", "doc.trash": "Dokument im Papierkorb", "doc.restore": "Dokument wiederhergestellt" };
 const CATS = { gewerbe: "Gewerbe", finanzamt: "Finanzamt", bank: "Bank", zahlungen: "Zahlungen", belege: "Belege", vertraege: "Verträge", rechtliches: "Rechtliches", app: "App & Marke", sonstiges: "Sonstiges" };
 const size = n => n > 1048576 ? (n / 1048576).toLocaleString("de-DE", { maximumFractionDigits: 1 }) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
 let ME = null;
@@ -43,7 +43,7 @@ const card = (title, inner, more = "") => `<div class="card"><div class="card-h"
 // Kennzahl-Kachel: Zahl oben, Icon (oder Ampelpunkt) und Beschriftung unten
 const tile = (v, label, icon, goTo = "", dot = "") => `<${goTo ? `button data-go="${goTo}"` : "div"} class="tile"><b>${typeof v === "number" ? num(v) : v}</b>
   <span>${dot ? `<i class="dot ${dot}"></i>` : `<svg class="ic"><use href="#i-${icon}"/></svg>`}${label}</span></${goTo ? "button" : "div"}>`;
-const AICON = a => a.startsWith("doc.") ? "document" : a.startsWith("stripe") || a === "plan.set" ? "card" : a === "credits.add" ? "data" : "time";
+const AICON = a => a.startsWith("doc.") ? "document" : a.startsWith("stripe") || a === "plan.set" || a === "credits.purchase" || a === "credits.refund" ? "card" : a === "credits.add" ? "data" : "time";
 const feed = list => list?.length ? `<div class="feed">${list.map(a => `<div class="fi"><span class="fic"><svg class="ic"><use href="#i-${AICON(a.action)}"/></svg></span>
   <span><b>${auditText(a) || esc(ACTIONS[a.action] || a.action)}</b><small>${esc(ACTIONS[a.action] || a.action)} · ${date(a.created_at)}</small></span></div>`).join("")}</div>` : `<div class="empty">Noch keine Einträge</div>`;
 const err = e => `<div class="empty">${esc(e.message)}</div>`;
@@ -302,6 +302,7 @@ const auditList = list => list?.length ? `<dl class="info">${list.map(a => `<div
 const planTag = u => u.plan === "unlimited" && (!u.plan_until || new Date(u.plan_until) > new Date()) ? `<span class="tag dark">Unlimited${u.plan_until ? " bis " + day(u.plan_until) : ""}</span>` : `<span class="tag">Free</span>`;
 function auditText(a) {
   const d = a.details || {};
+  if (a.action === "credits.purchase" || a.action === "credits.refund") return `${d.delta > 0 ? "+" : ""}${d.delta} Credits${d.amount != null ? " · " + eur(d.amount, d.currency || "eur") : ""} (jetzt ${d.tokens_after})`;
   if (a.action === "credits.add") return `${d.delta > 0 ? "+" : ""}${d.delta} Credits (jetzt ${d.tokens_after})${d.reason ? " · " + esc(d.reason) : ""}`;
   if (a.action === "plan.set") return `${d.plan === "unlimited" ? "Unlimited" + (d.until ? " bis " + day(d.until) : "") : "Free"}${d.reason ? " · " + esc(d.reason) : ""}`;
   if (a.action.startsWith("doc.")) return `${esc(d.title || "")}${d.category ? " · " + esc(CATS[d.category] || d.category) : ""}`;

@@ -7,7 +7,9 @@
 //   /f/:id           the page a client opens (public/share.html); the key sits in the URL fragment
 //   /f/:id/og.jpg    the preview image for chat apps (iMessage, WhatsApp …)
 //   /api/t           Besucherzahlen ohne Cookies (src/stats.js)
+//   /api/pay/*       Credits kaufen über Stripe (src/pay.js)
 import { track } from "./stats.js";
+import { pay } from "./pay.js";
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
@@ -19,6 +21,7 @@ export default {
     if (url.pathname.startsWith("/hf/")) return modelFile(url);
     if (url.pathname.startsWith("/mp/")) return mediapipeFile(url);
     if (url.pathname === "/api/t") return track(req, env, ctx, url);
+    if (url.pathname.startsWith("/api/pay/")) return pay(req, env, url);
     if (url.pathname === "/api/share" || url.pathname.startsWith("/api/share/")) return share(req, env, url);
     const og = url.pathname.match(/^\/f\/([A-Za-z0-9_-]{16,64})\/og\.jpg$/);
     if (og) return previewImage(env, og[1]);

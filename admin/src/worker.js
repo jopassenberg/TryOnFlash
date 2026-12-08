@@ -243,7 +243,8 @@ async function api(req, env, url, who) {
   if (p === "/api/stripe/packages" && req.method === "POST") {
     const name = String(body.name || "").trim().slice(0, 80), credits = Math.trunc(+body.credits), cents = Math.round(+body.amount * 100);
     if (!name || !(credits >= 1 && credits <= 1000) || !(cents >= 50 && cents <= 100000)) return json({ error: "Name, 1–1000 Credits, Preis 0,50–1000 €" }, 400);
-    const prod = await stripe(env, "/products", { name, metadata: { stencit_credits: credits } });
+    // tax_code: „Electronically Supplied Services“ – nötig für Stripe Managed Payments (Stripe ist Verkäufer)
+    const prod = await stripe(env, "/products", { name, tax_code: "txcd_10000000", metadata: { stencit_credits: credits } });
     const price = await stripe(env, "/prices", { product: prod.id, currency: "eur", unit_amount: cents, tax_behavior: "inclusive", metadata: { stencit_credits: credits } });
     await stripe(env, `/products/${prod.id}`, { default_price: price.id });
     await log(env, who, "stripe.package.create", prod.id, { name, credits, amount: cents, price: price.id });

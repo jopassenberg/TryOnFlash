@@ -971,6 +971,16 @@
   .cs[aria-pressed="true"] { background: oklch(84% .2 115); color: var(--ink); box-shadow: none; }
   .sheet .btn.ghost, .pn .btn.ghost { box-shadow: inset 0 0 0 1px oklch(100% 0 0 / .14); }
   .pn .btn.ghost { box-shadow: inset 0 0 0 1px oklch(19% .003 75 / .12); }
+  /* Credits kaufen: Pakete als Auswahl-Zeilen, Häkchen fürs Widerrufsrecht (nicht vorangekreuzt) */
+  .pk-list { display: grid; gap: 8px; } .pk-load { padding: 18px; text-align: center; color: var(--text-2); font-size: 14px; border-radius: var(--r-ctl); background: var(--field); }
+  .pk { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 10px 16px; border-radius: var(--r-ctl); background: var(--field); text-align: left; color: var(--ink); box-shadow: inset 0 0 0 1.5px transparent; transition: box-shadow .15s, background .15s; }
+  .pk[aria-checked="true"] { background: #fff; box-shadow: inset 0 0 0 1.5px var(--n-900); }
+  .pk-dot { width: 20px; height: 20px; border-radius: 50%; flex: none; box-shadow: inset 0 0 0 1.5px oklch(19% .003 75 / .3); transition: box-shadow .15s; }
+  .pk[aria-checked="true"] .pk-dot { box-shadow: inset 0 0 0 6px var(--n-900); }
+  .pk-t { display: grid; flex: 1; min-width: 0; } .pk-t b { font-weight: 400; font-size: 15.5px; } .pk-t small { font-size: 12.5px; color: var(--text-2); } .pk-p { font-size: 15.5px; font-variant-numeric: tabular-nums; }
+  .ck { display: flex; align-items: flex-start; gap: 12px; text-align: left; font-size: 13.5px; line-height: 1.45; color: var(--text-2); padding: 2px 0; }
+  .ck-box { width: 22px; height: 22px; border-radius: 7px; flex: none; display: grid; place-items: center; box-shadow: inset 0 0 0 1.5px oklch(19% .003 75 / .3); color: transparent; transition: background .15s, box-shadow .15s; }
+  .ck-box .ic { width: 14px; height: 14px; } .ck[aria-checked="true"] { color: var(--ink); } .ck[aria-checked="true"] .ck-box { background: var(--n-900); box-shadow: none; color: #fff; }
   /* Segment-Switch, Größen, Sprache, Auswahl-Knöpfe */
   .seg, .set-seg, .lsw, .sizes { border-radius: var(--r-ctl); }
   .seg button, .set-seg button, .lsw button, .lsw-thumb, .sizes button { border-radius: var(--r-in); }
@@ -1247,7 +1257,7 @@
       <div id="ftLang"></div>
     </div>
     <nav class="ft-links" aria-label="Fußzeile">
-      <a href="/impressum">Impressum</a><a href="/privacy">Datenschutz</a><a href="mailto:studio@stencit.com">Kontakt</a><a id="ftFeedback" href="mailto:studio@stencit.com">Feedback</a><button id="ftApp">iPhone-App</button>
+      <a href="/impressum">Impressum</a><a href="/privacy">Datenschutz</a><a href="/agb">AGB</a><a href="mailto:studio@stencit.com">Kontakt</a><a id="ftFeedback" href="mailto:studio@stencit.com">Feedback</a><button id="ftApp">iPhone-App</button>
     </nav>
     <div class="ft-bottom"><span>© 2026 Stencit</span></div>
   </div>
@@ -4738,6 +4748,59 @@ function waitlistSheet() {
     lsSet(WL_PENDING, WL_TEXT); ACC.sentTo = email; acctSheet(); // Code eingeben wie bei der Anmeldung; danach trägt pendingWaitlist() ein
   };
 }
+/* ---------- Credits kaufen (Stripe Managed Payments, Server: src/pay.js) ----------
+   Ablauf: Paket wählen → Häkchen Widerrufsrecht (Pflicht bei sofort gelieferten digitalen Inhalten, nicht vorangekreuzt)
+   → Stripe-Bezahlseite → zurück mit ?kauf=ok. Gutgeschrieben wird nur über den Stripe-Webhook, die App wartet darauf. */
+const euro = c => (c / 100).toLocaleString("de-DE", { style: "currency", currency: "EUR" });
+async function buySheet() {
+  if (!ACC.user) return acctSheet();
+  const box = $("#acctSheet"), close = () => closeSheet(box);
+  openSheet(box, `<div class="sheet-bg" data-close></div><div class="sheet buy" role="dialog" aria-label="Credits kaufen">
+    <div class="sheet-head"><h3>Credits kaufen</h3><button class="ib-dark" data-close aria-label="Schließen"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+    <p class="dim" style="margin:0">1 Credit = 1 neues Motiv. Gekaufte Credits verfallen nicht und werden erst genutzt, wenn deine Gratis-Credits des Monats aufgebraucht sind.</p>
+    <div class="pk-list" id="pkList"><div class="pk-load">Pakete werden geladen …</div></div>
+    <button class="ck" id="buyOk" role="checkbox" aria-checked="false"><span class="ck-box">${check}</span><span>Ich möchte, dass die Credits sofort gutgeschrieben werden, und weiß, dass ich dadurch mein Widerrufsrecht verliere.</span></button>
+    <button class="btn primary wide" id="buyGo" disabled style="height:48px">Weiter zur Bezahlung</button>
+    <div class="sec-note"><svg class="ic" aria-hidden="true"><use href="#i-locked"/></svg><span>Bezahlt wird sicher bei Stripe (z.&nbsp;B. Karte, Apple Pay, Google Pay). Stripe wickelt den Kauf als Verkäufer ab und schickt dir die Rechnung. Preise inkl. MwSt. Es gelten unsere <a href="/agb" target="_blank">AGB</a> und die <a href="/privacy" target="_blank">Datenschutzerklärung</a>.</span></div></div>`);
+  box.querySelectorAll("[data-close]").forEach(b => b.onclick = close);
+  const st = { price: "", ok: false, list: [] }, go = $("#buyGo"), ok = $("#buyOk");
+  const sync = () => { const p = st.list.find(x => x.price === st.price); go.disabled = !(p && st.ok); go.textContent = p ? `Weiter zur Bezahlung · ${euro(p.amount)}` : "Weiter zur Bezahlung"; };
+  ok.onclick = () => { st.ok = !st.ok; ok.setAttribute("aria-checked", st.ok); sync(); };
+  try {
+    const r = await fetch("/api/pay/packages").then(r => r.json());
+    if (!r.packages?.length) throw new Error(r.error || "keine Pakete");
+    st.list = r.packages; st.price = r.packages[Math.floor(r.packages.length / 2)].price; // mittleres Paket vorausgewählt
+    const best = Math.min(...r.packages.map(p => p.amount / p.credits));
+    $("#pkList").innerHTML = r.packages.map(p => `<button class="pk" role="radio" data-p="${esc(p.price)}" aria-checked="${p.price === st.price}">
+      <span class="pk-dot"></span><span class="pk-t"><b>${p.credits} Credits</b><small>${euro(Math.round(p.amount / p.credits))} pro Credit${p.amount / p.credits === best && r.packages.length > 1 ? " · am günstigsten" : ""}</small></span><span class="pk-p">${euro(p.amount)}</span></button>`).join("");
+    $("#pkList").querySelectorAll(".pk").forEach(b => b.onclick = () => { st.price = b.dataset.p; $("#pkList").querySelectorAll(".pk").forEach(x => x.setAttribute("aria-checked", x === b)); sync(); });
+    sync();
+  } catch (e) { console.warn("pakete", e); $("#pkList").innerHTML = `<div class="pk-load">Kaufen ist gerade nicht möglich. Bitte später nochmal versuchen.</div>`; }
+  go.onclick = async () => {
+    go.disabled = true; go.textContent = "Bezahlseite wird geöffnet …";
+    try {
+      const c = await sb(), { data } = await c.auth.getSession(), tok = data.session?.access_token; if (!tok) throw new Error("Bitte neu anmelden");
+      const r = await fetch("/api/pay/checkout", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok },
+        body: JSON.stringify({ price: st.price, consent: st.ok, lang: getLang() }) }).then(r => r.json());
+      if (!r.url) throw new Error(r.error || "Bezahlseite nicht verfügbar");
+      lsSet("stencit-buy", String(ACC.tokens || 0)); location.href = r.url;
+    } catch (e) { console.warn("checkout", e); go.textContent = e.message.length < 60 ? e.message : "Nochmal versuchen"; setTimeout(sync, 2500); }
+  };
+}
+// Zurück von Stripe: ?kauf=ok wartet kurz auf die Gutschrift (Webhook), ?kauf=abbruch sagt nur Bescheid
+async function buyReturn() {
+  const q = new URLSearchParams(location.search), k = q.get("kauf"); if (!k) return;
+  q.delete("kauf"); history.replaceState(null, "", location.pathname + (q.size ? "?" + q : "") + location.hash);
+  if (k !== "ok") { status("Kauf abgebrochen – es wurde nichts berechnet", "err"); return; }
+  const before = +(lsGet("stencit-buy") || 0); status("Zahlung erhalten, Credits werden gutgeschrieben …");
+  for (let i = 0; i < 15; i++) {
+    await refreshQuota().catch(() => {});
+    if (ACC.tokens > before) { const n = ACC.tokens - before; lsSet("stencit-buy", ""); status(`${n} Credits gutgeschrieben`, "ok"); if (PN.open) renderPanel(); return; }
+    await new Promise(r => setTimeout(r, 2000));
+  }
+  status("Die Gutschrift dauert etwas länger – deine Credits erscheinen gleich im Konto", "ok");
+}
+
 // Einmal automatisch: kurz nach dem ersten fertig gestochenen Tattoo, wenn gerade kein anderes Fenster offen ist
 function maybeWaitlist() {
   if (lsGet(WL_SEEN) || onWaitlist()) return;
@@ -4782,6 +4845,7 @@ const sb = () => (sbP ||= import(SUPABASE).then(m => m.createClient(SB_URL, SB_K
 async function acctInit() {
   const c = await sb(); if (!c) return;
   const { data } = await c.auth.getSession(); await setUser(data.session?.user || null);
+  buyReturn().catch(e => console.warn("kauf", e));
   c.auth.onAuthStateChange((ev, session) => { setUser(session?.user || null).then(() => {
     // Nach dem Anmelden das Anmelde-Fenster nur schließen (nicht neu öffnen): angemeldet gehört alles ins Konto-Panel
     if (ev === "SIGNED_IN") { track("login", true); ACC.synced = false; if (!$("#flashesView").hidden) loadFlashes(); const sh = $("#acctSheet"); if (sh.querySelector(".sheet") && !sh.classList.contains("out") && !ACC.verifying) closeSheet(sh); }
@@ -4919,7 +4983,7 @@ async function acctSheet(reason = "") {
         <div class="acct-row"><span class="dim">Gekaufte Credits</span><span>${ACC.tokens}</span></div>
         <div class="acct-row"><span class="dim">Gesicherte Stencils</span><span>${saved}${unl || ACC.tokens ? "" : ` von ${FREE_STENCILS}`}</span></div></div></div>
       ${reason === "quota" ? `<p style="margin:0">Deine Gratis-Credits für diesen Monat sind aufgebraucht. Bereits angeprobierte Motive kannst du weiter frei verwenden.</p>` : ""}
-      <button class="btn primary wide" disabled>Credits kaufen – bald</button>
+      <button class="btn primary wide" id="acctBuy">Credits kaufen</button>
       <div class="set-group"><button class="set-row" id="acctOut"><span>Abmelden</span></button><button class="set-row danger" id="setDel"><span>Konto löschen</span></button></div>`;
   }
   // Kopfzeile mit X: die erste Überschrift wandert neben den Schließen-Knopf
@@ -4927,6 +4991,7 @@ async function acctSheet(reason = "") {
   openSheet(box, `<div class="sheet-bg" data-close></div><div class="sheet${ACC.sentTo && !ACC.user ? " otp-view" : ""}" role="dialog" aria-label="Konto">${html}</div>`);
   box.querySelectorAll("[data-close]").forEach(b => b.onclick = close);
   $("#acctAgain")?.addEventListener("click", () => { ACC.sentTo = ""; acctSheet(reason); });
+  $("#acctBuy")?.addEventListener("click", () => buySheet());
   $("#acctOut")?.addEventListener("click", async () => { const c = await sb(); await c?.auth.signOut(); ACC.synced = false; close(); });
   if (ACC.user) { if ($("#shProf")) bindProf();
     $("#setDel")?.addEventListener("click", () => confirmView({ title: "Konto löschen?", ok: "Konto endgültig löschen",
@@ -5016,7 +5081,7 @@ function creditsHTML() {
     <div class="as-bar">
       <div class="as-bar-l"><span>Gekauft<small>Verfallen nicht</small></span><b>${tok}</b></div>
       <div class="as-track buy" style="--p:${tok ? 1 : 0}"></div></div>
-    <button class="btn primary as-buy" disabled>Credits kaufen</button>
+    <button class="btn primary as-buy" id="pnBuy">Credits kaufen</button>
     <span class="note">1 Credit = 1 Motiv</span>`}</div>`;
 }
 function renderPanel() {
@@ -5038,6 +5103,7 @@ function renderPanel() {
     ${ACC.user ? `<div class="set-group"><button class="set-row" id="acctOut">${ic("logout", "lead")}<span>Abmelden</span></button><button class="set-row danger" id="setDel">${ic("trash-can", "lead")}<span>Konto löschen</span></button></div>` : ""}
     <p class="set-ver">Stencit Version ${APP_VERSION}</p>`;
   $("#pnLogin")?.addEventListener("click", () => acctSheet());
+  $("#pnBuy")?.addEventListener("click", () => buySheet());
   bindLang(body);
   body.querySelectorAll(".lsw [data-unit]").forEach(b => b.onclick = () => {
     const u = b.dataset.unit, sw = b.parentNode; sw.dataset.l = u; sw.querySelectorAll("button").forEach(x => x.setAttribute("aria-checked", x === b));
@@ -5179,7 +5245,7 @@ function cloudSave(f) { // nach Speichern/Bearbeiten im Hintergrund sichern
 }
 acctInit();
 
-window.__studio = { ACC, acctSheet, waitlistSheet, status, sb, logoStencil, needleIcon, needleDots, S, loadPhoto, usePhoto, openCam, closeCam, loadMotif, openCut, extract, addMotif, stechen, warp, depthMask, buildGeometry, redraw, setStep, CUT, scanStart, scanFinish };
+window.__studio = { ACC, acctSheet, buySheet, waitlistSheet, status, sb, logoStencil, needleIcon, needleDots, S, loadPhoto, usePhoto, openCam, closeCam, loadMotif, openCut, extract, addMotif, stechen, warp, depthMask, buildGeometry, redraw, setStep, CUT, scanStart, scanFinish };
 </script>
 </body>
 </html>

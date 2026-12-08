@@ -9,7 +9,8 @@
   // Bremse gegen Missbrauch: höchstens 10 neue Teilen-Links (bzw. Vorschauen) pro Minute und IP-Adresse
   "ratelimits": [{ "name": "SHARE_LIMIT", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } },
     // Besucherzahlen: höchstens 60 Meldungen pro Minute und IP-Adresse (src/stats.js)
-    { "name": "TRACK_LIMIT", "namespace_id": "1002", "simple": { "limit": 60, "period": 60 } }],
+    { "name": "TRACK_LIMIT", "namespace_id": "1002", "simple": { "limit": 60, "period": 60 } },
+    { "name": "PAY_LIMIT", "namespace_id": "1003", "simple": { "limit": 10, "period": 60 } }],
   // Besucherzahlen ohne Cookies, Datenbank in der EU; das Admin Center (admin/) liest sie mit
   "d1_databases": [{ "binding": "DB", "database_name": "stencit-analytics", "database_id": "dc27b975-ee8b-4b30-b815-30f39877d0c2" }],
   "workers_dev": true,
