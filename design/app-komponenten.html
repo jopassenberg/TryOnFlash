@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex"><title>Stencit App-Komponenten</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400&display=swap" rel="stylesheet">
+<style>
+  /* App-Komponenten v2 (Dez 2026): gleiche Werte wie in public/index.html („Komponenten v2“) */
+  :root {
+    --ink: oklch(19% .003 75); --text-2: oklch(54% .005 75); --text-3: oklch(68% .005 75); --bg: #fafaf9; --card: #fff; --dark: oklch(17% .003 75);
+    --field: oklch(19% .003 75 / .055); --field-dark: oklch(100% 0 0 / .08); --group: oklch(97.3% .002 75); --accent: #DB1A1D;
+    --h: 44px; --h-sm: 36px;
+    --r-ctl: 14px; --r-ctl-sm: 11px; --r-in: 10px; --r-tag: 8px; --r-box: 18px; --r-sheet: 28px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 400 15px/1.5 "Plus Jakarta Sans", system-ui, sans-serif; letter-spacing: -.011em; -webkit-font-smoothing: antialiased; }
+  button, input, textarea, select { font: inherit; color: inherit; letter-spacing: inherit; }
+  button { border: 0; background: none; padding: 0; cursor: pointer; }
+  h1, h2, h3, p { margin: 0; font-weight: 400; } h1, h2 { text-wrap: balance; }
+  .page { max-width: 1120px; margin: 0 auto; padding: 64px 24px 120px; display: grid; gap: 56px; }
+  header h1 { font-size: 44px; line-height: 1.05; letter-spacing: -.045em; } header p { margin-top: 12px; max-width: 640px; color: var(--text-2); font-size: 17px; line-height: 26px; }
+  section { display: grid; gap: 18px; } section > h2 { font-size: 24px; letter-spacing: -.03em; } section > p { color: var(--text-2); max-width: 640px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+  .panel { background: var(--card); border-radius: var(--r-box); padding: 20px; display: grid; gap: 14px; align-content: start; }
+  .panel.dark { background: var(--dark); color: #fff; }
+  .cap { font-size: 12px; color: var(--text-3); font-family: ui-monospace, Menlo, monospace; } .panel.dark .cap { color: oklch(100% 0 0 / .45); }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+  /* Tokens-Tabelle */
+  .tok { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+  .tok div { background: var(--card); border-radius: var(--r-box); padding: 14px; display: grid; gap: 10px; }
+  .tok i { display: block; height: 44px; background: var(--ink); }
+  .tok b { font-weight: 400; } .tok small { color: var(--text-3); font-size: 12px; }
+
+  /* Buttons */
+  .btn { height: var(--h); padding: 0 20px; border-radius: var(--r-ctl); display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-size: 15px; white-space: nowrap; }
+  .btn.sm { height: var(--h-sm); padding: 0 14px; border-radius: var(--r-ctl-sm); font-size: 14px; }
+  .btn.primary { background: var(--ink); color: #fff; }
+  .btn.secondary { background: var(--field); }
+  .btn.outline { background: #fff; box-shadow: inset 0 0 0 1px oklch(19% .003 75 / .12); }
+  .btn.danger { background: oklch(55% .2 27 / .1); color: var(--accent); }
+  .btn.icon { width: var(--h); padding: 0; }
+  .btn.round { width: 32px; height: 32px; border-radius: 50%; background: var(--field); }
+  .dark .btn.primary { background: #fff; color: var(--ink); } .dark .btn.secondary, .dark .btn.round { background: var(--field-dark); }
+  .dark .btn.outline { background: transparent; box-shadow: inset 0 0 0 1px oklch(100% 0 0 / .16); color: #fff; }
+  .btn:disabled { opacity: .35; }
+
+  /* Felder */
+  .field { display: grid; gap: 6px; } .field label { font-size: 13px; line-height: 18px; color: var(--text-2); } .dark .field label { color: oklch(100% 0 0 / .55); }
+  .field .hint { font-size: 13px; line-height: 18px; color: var(--text-3); } .dark .field .hint { color: oklch(100% 0 0 / .4); }
+  .input, .select, textarea.input { width: 100%; height: var(--h); padding: 0 14px; border: 0; border-radius: var(--r-ctl); background: var(--field); outline: none; }
+  textarea.input { height: 96px; padding: 12px 14px; resize: none; }
+  .input::placeholder { color: var(--text-3); } .dark .input { background: var(--field-dark); color: #fff; } .dark .input::placeholder { color: oklch(100% 0 0 / .35); }
+  .input:focus { box-shadow: 0 0 0 2px oklch(19% .003 75 / .25); } .dark .input:focus { box-shadow: 0 0 0 2px oklch(100% 0 0 / .35); }
+  .select { display: flex; align-items: center; justify-content: space-between; cursor: pointer; }
+  .select svg { width: 16px; height: 16px; color: var(--text-3); }
+  .code { display: flex; gap: 8px; } .code span { width: 44px; height: 52px; border-radius: 12px; background: var(--field); display: grid; place-items: center; font-size: 20px; }
+  .code span.on { background: #fff; box-shadow: inset 0 0 0 2px oklch(19% .003 75 / .3); }
+
+  /* Segment-Switch */
+  .seg { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; padding: 4px; border-radius: var(--r-ctl); background: var(--field); }
+  .seg button { height: 36px; padding: 0 14px; border-radius: var(--r-in); color: var(--text-2); font-size: 14px; }
+  .seg button[aria-pressed="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 2px oklch(0% 0 0 / .06); }
+  .dark .seg { background: var(--field-dark); } .dark .seg button { color: oklch(100% 0 0 / .6); } .dark .seg button[aria-pressed="true"] { background: #fff; color: var(--ink); }
+
+  /* Stepper */
+  .stepper { display: inline-flex; align-items: center; gap: 2px; height: var(--h); padding: 4px; border-radius: var(--r-ctl); background: var(--field); }
+  .stepper button { width: 36px; height: 36px; border-radius: var(--r-in); font-size: 18px; color: var(--text-2); } .stepper button:hover { background: #fff; color: var(--ink); }
+  .stepper input { width: 64px; text-align: center; border: 0; background: none; outline: none; font-variant-numeric: tabular-nums; }
+  .stepper small { color: var(--text-3); padding-right: 6px; }
+
+  /* Regler-Zeile */
+  .adj { --pf: .3; --x: calc(112px + (100% - 176px) * var(--pf)); position: relative; display: flex; align-items: center; justify-content: space-between; min-height: 52px; padding: 0 8px 0 18px; border-radius: var(--r-ctl); overflow: hidden; isolation: isolate;
+    background: linear-gradient(90deg, transparent calc(100% - 70px), #f2f1ef calc(100% - 70px)), radial-gradient(circle, oklch(19% .003 75 / .3) 1.4px, transparent 1.9px) 112px 50% / 26px 100% repeat-x, #f2f1ef; }
+  .adj::before { content: ""; position: absolute; z-index: -1; inset: 0 auto 0 0; width: var(--x); background: #e3e1de; border-radius: var(--r-ctl); }
+  .adj::after { content: ""; position: absolute; top: 50%; left: calc(var(--x) - 14px); width: 3px; height: 22px; margin-top: -11px; border-radius: 2px; background: oklch(19% .003 75 / .45); }
+  .adj span { color: var(--text-2); } .adj b { font-weight: 400; font-variant-numeric: tabular-nums; padding-right: 6px; }
+
+  /* Schalter-Zeile */
+  .sw { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 10px 10px 16px; border-radius: var(--r-box); background: var(--group); text-align: left; }
+  .sw small { display: block; color: var(--text-3); font-size: 12px; }
+  .track { flex: none; position: relative; width: 50px; height: 30px; border-radius: 15px; background: oklch(19% .003 75 / .14); }
+  .track::after { content: ""; position: absolute; left: 3px; top: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px oklch(0% 0 0 / .15); }
+  .sw[aria-checked="true"] .track { background: linear-gradient(90deg, oklch(73% .25 138), oklch(85% .23 115)); } .sw[aria-checked="true"] .track::after { transform: translateX(20px); }
+
+  /* Tags */
+  .tag { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: var(--r-tag); font-size: 13px; line-height: 1; }
+  .tag.neutral { background: var(--field); color: var(--text-2); } .tag.red { background: oklch(55% .2 27 / .1); color: var(--accent); }
+  .tag.green { background: oklch(70% .17 145 / .14); color: oklch(45% .13 145); } .tag.solid { background: var(--ink); color: #fff; } .tag.solid.red { background: var(--accent); color: #fff; }
+  .dark .tag.neutral { background: var(--field-dark); color: oklch(100% 0 0 / .7); }
+
+  /* Einstellungs-Gruppe */
+  .group { border-radius: var(--r-box); background: var(--group); padding: 4px 0; }
+  .item { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 14px 0 16px; }
+  .item .lead { width: 18px; height: 18px; color: var(--text-3); } .item .t { margin-right: auto; } .item .v { color: var(--text-2); font-size: 14px; } .item .chev { width: 16px; height: 16px; color: var(--text-3); }
+  .info { display: grid; } .info div { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid oklch(19% .003 75 / .07); } .info dt { color: var(--text-2); } .info dd { margin: 0; }
+
+  /* Fenster */
+  .sheet { border-radius: var(--r-sheet); padding: 22px; display: grid; gap: 16px; }
+  .sheet.light { background: #fff; box-shadow: 0 20px 60px oklch(0% 0 0 / .08); } .sheet.dark { background: var(--dark); color: #fff; }
+  .sheet-head { display: flex; align-items: center; justify-content: space-between; } .sheet-head h3 { font-size: 22px; letter-spacing: -.03em; }
+  .sheet p.dim { color: var(--text-2); } .sheet.dark p.dim { color: oklch(100% 0 0 / .55); }
+  .rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+  .rules div { background: var(--card); border-radius: var(--r-box); padding: 16px 18px; display: grid; gap: 4px; } .rules b { font-weight: 400; } .rules p { color: var(--text-2); font-size: 14px; line-height: 1.5; }
+</style></head>
+<body><div class="page">
+<header><h1>App-Komponenten</h1><p>Bausteine der Stencit-App ab Dezember 2026: etwas eckiger als vorher, aber weich. Gleiche Dinge sehen gleich aus. Der Foto-Screen (Karte, Kamera-Leiste, Werkzeug-Dock) bleibt rund wie bisher.</p></header>
+
+<section><h2>Regeln</h2><div class="rules">
+  <div><b>Radius ≈ 30 % der Höhe</b><p>Keine Kapseln mehr für Buttons und Felder. Steuerelemente 44 px → 14 px Radius.</p></div>
+  <div><b>Innen kleiner als außen</b><p>Segment 14 px außen, 4 px Abstand, aktiver Knopf 10 px. So wirkt alles konzentrisch.</p></div>
+  <div><b>Gefüllt statt umrandet</b><p>Felder, Segmente und Gruppen sind hellgraue Flächen. Rahmen nur für den zweiten Button.</p></div>
+  <div><b>Label über dem Feld</b><p>13 px grau über dem Feld, Hinweis 13 px darunter. Keine Labels im Rand.</p></div>
+  <div><b>Ein Hauptknopf je Fenster</b><p>Schwarz auf hell, weiß auf dunkel. Alles andere sekundär oder umrandet.</p></div>
+  <div><b>Rot nur für Marke und Löschen</b><p>Tags und Warnungen dürfen rot sein, Buttons sonst nicht.</p></div>
+</div></section>
+
+<section><h2>Radien und Höhen</h2><div class="tok">
+  <div><i style="border-radius:14px"></i><b>Steuerelement</b><small>--r-ctl · 14 px · Höhe 44</small></div>
+  <div><i style="border-radius:11px;height:36px"></i><b>Klein</b><small>--r-ctl-sm · 11 px · Höhe 32–40</small></div>
+  <div><i style="border-radius:10px;height:36px"></i><b>Innenteil</b><small>--r-in · 10 px · Segment, Daumen</small></div>
+  <div><i style="border-radius:8px;height:26px"></i><b>Tag</b><small>--r-tag · 8 px · Höhe 26</small></div>
+  <div><i style="border-radius:18px;height:64px"></i><b>Gruppe, Karte</b><small>--r-box · 18 px</small></div>
+  <div><i style="border-radius:28px;height:72px"></i><b>Fenster</b><small>--r-sheet · 28 px · Sheet, Panel, Editor</small></div>
+</div></section>
+
+<section><h2>Buttons</h2><div class="grid">
+  <div class="panel"><span class="cap">hell · 44 und 36</span>
+    <div class="row"><button class="btn primary">Übernehmen</button><button class="btn outline">Abbrechen</button><button class="btn secondary">Anpassen</button></div>
+    <div class="row"><button class="btn sm primary">Speichern</button><button class="btn sm secondary">Teilen</button><button class="btn danger">Konto löschen</button><button class="btn round" aria-label="Schließen">×</button></div></div>
+  <div class="panel dark"><span class="cap">dunkel (Sheets)</span>
+    <div class="row"><button class="btn primary">Weiter mit E-Mail</button><button class="btn outline">Abbrechen</button></div>
+    <div class="row"><button class="btn sm secondary">A4</button><button class="btn sm primary">A3</button><button class="btn round" aria-label="Schließen">×</button></div></div>
+</div></section>
+
+<section><h2>Felder</h2><div class="grid">
+  <div class="panel">
+    <div class="field"><label>Name</label><input class="input" placeholder="Dein Name oder Studio"><span class="hint">Erscheint als Tag an deinen Stencils.</span></div>
+    <div class="field"><label>Kategorie</label><button class="select"><span>Feedback</span><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M16 4 9 11l1.4 1.4L16 6.8l5.6 5.6L23 11zm0 24 7-7-1.4-1.4-5.6 5.6-5.6-5.6L9 21z"/></svg></button></div>
+    <div class="field"><label>Nachricht</label><textarea class="input" placeholder="Was können wir besser machen?"></textarea><span class="hint">Höchstens 500 Zeichen.</span></div></div>
+  <div class="panel dark">
+    <div class="field"><label>E-Mail</label><input class="input" placeholder="name@beispiel.de"></div>
+    <span class="cap">Code (6 Stellen)</span>
+    <div class="code" style="--field: var(--field-dark)"><span>4</span><span>8</span><span>5</span><span class="on" style="background:transparent;box-shadow:inset 0 0 0 2px oklch(100% 0 0 / .5)"></span><span></span><span></span></div></div>
+</div></section>
+
+<section><h2>Auswahl</h2><div class="grid">
+  <div class="panel"><span class="cap">Segment-Switch</span>
+    <div class="seg"><button aria-pressed="true">Für dein Tattoo</button><button>Für Artists</button></div>
+    <div class="seg"><button aria-pressed="true">cm</button><button>in</button></div>
+    <div class="seg"><button>A5</button><button aria-pressed="true">A4</button><button>A3</button><button>Letter</button></div></div>
+  <div class="panel"><span class="cap">Stepper (Größe in mm)</span>
+    <div class="stepper"><button aria-label="Kleiner">−</button><input value="80"><small>mm</small><button aria-label="Größer">+</button></div>
+    <span class="cap">Regler-Zeile</span>
+    <div class="adj"><span>Kontrast</span><b>+8</b></div>
+    <div class="adj" style="--pf:.6"><span>Pinsel</span><b>58</b></div></div>
+</div></section>
+
+<section><h2>Schalter und Tags</h2><div class="grid">
+  <div class="panel">
+    <button class="sw" aria-checked="true"><span>Hintergrund entfernen<small>Papier um das Motiv wird durchsichtig</small></span><span class="track"></span></button>
+    <button class="sw" aria-checked="false"><span>Gespiegelt<small>Für Thermo-Stencil</small></span><span class="track"></span></button></div>
+  <div class="panel"><span class="cap">Tags · 8 px</span>
+    <div class="row"><span class="tag neutral">A4</span><span class="tag neutral">8 × 6 cm</span><span class="tag red">Credits aufgebraucht</span><span class="tag green">Aktiv</span></div>
+    <div class="row"><span class="tag solid">Schwarz</span><span class="tag solid red">Neu</span></div></div>
+</div></section>
+
+<section><h2>Einstellungen</h2><div class="grid">
+  <div class="panel">
+    <div class="group">
+      <div class="item"><svg class="lead" viewBox="0 0 32 32"><circle cx="16" cy="16" r="11" fill="none" stroke="currentColor" stroke-width="2"/></svg><span class="t">Sprache</span><div class="seg"><button aria-pressed="true">DE</button><button>EN</button></div></div>
+      <div class="item"><svg class="lead" viewBox="0 0 32 32"><rect x="6" y="6" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"/></svg><span class="t">Maßeinheit</span><div class="seg"><button aria-pressed="true">cm</button><button>in</button></div></div></div>
+    <div class="group">
+      <div class="item"><span class="t">Speicher</span><span class="v">3 Flashes, 2,1 MB</span></div>
+      <div class="item"><span class="t">Feedback senden</span><svg class="chev" viewBox="0 0 32 32"><path fill="currentColor" d="M22 16 12 26l-1.4-1.4 8.6-8.6-8.6-8.6L12 6z"/></svg></div>
+      <div class="item"><span class="t">Datenschutz</span><svg class="chev" viewBox="0 0 32 32"><path fill="currentColor" d="M22 16 12 26l-1.4-1.4 8.6-8.6-8.6-8.6L12 6z"/></svg></div></div></div>
+  <div class="panel"><span class="cap">Info-Liste (Zusammenfassung, Flash-Details)</span>
+    <dl class="info"><div><dt>Größe</dt><dd>8,4 × 6,1 cm</dd></div><div><dt>Stelle</dt><dd>Unterarm</dd></div><div><dt>Linien</dt><dd>5RL · 1 mm</dd></div><div><dt>Flächen</dt><dd>Magnum</dd></div></dl></div>
+</div></section>
+
+<section><h2>Fenster</h2><div class="grid">
+  <div class="sheet light"><div class="sheet-head"><h3>Wochen-Tipp</h3><button class="btn round" aria-label="Schließen">×</button></div>
+    <p class="dim">Hell: Panel für Konto und Einstellungen. Fenster 28 px, Inhalt mit 22 px Abstand.</p>
+    <div class="field"><label>E-Mail</label><input class="input" placeholder="name@beispiel.de"></div><button class="btn primary">Senden</button></div>
+  <div class="sheet dark"><div class="sheet-head"><h3>Anmelden</h3><button class="btn round" style="background:var(--field-dark)" aria-label="Schließen">×</button></div>
+    <p class="dim">Dunkel: Dialoge über dem Foto (Anmelden, Teilen, Flash-Sheet).</p>
+    <div class="field"><label>E-Mail</label><input class="input" style="background:var(--field-dark);color:#fff" placeholder="name@beispiel.de"></div><button class="btn primary" style="background:#fff;color:var(--ink)">Weiter mit E-Mail</button></div>
+</div></section>
+</div></body></html>

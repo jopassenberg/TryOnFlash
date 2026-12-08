@@ -572,7 +572,7 @@
      Position: --pf (0 … 1) zwischen Beschriftung (links, 112 px) und Wert (rechts, 64 px). */
   .adj { --pf: .5; --x: calc(112px + (100% - 176px) * var(--pf)); position: relative; display: flex; align-items: center; justify-content: space-between; gap: 10px;
     min-height: 52px; padding: 0 8px 0 18px; border-radius: 18px; font-size: 14px; touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: ew-resize; overflow: hidden; isolation: isolate;
-    background: radial-gradient(circle, oklch(19% .003 75 / .3) 1.4px, transparent 1.9px) 112px 50% / 26px 100% repeat-x, #f2f1ef; }
+    background: linear-gradient(90deg, transparent calc(100% - 70px), #f2f1ef calc(100% - 70px)), radial-gradient(circle, oklch(19% .003 75 / .3) 1.4px, transparent 1.9px) 112px 50% / 26px 100% repeat-x, #f2f1ef; }
   .adj::before { content: ""; position: absolute; z-index: -1; inset: 0 auto 0 0; width: var(--x); background: #e3e1de; border-radius: 18px; transition: background-color .2s; }
   .adj::after { content: ""; position: absolute; top: 50%; left: calc(var(--x) - 14px); width: 3px; height: 22px; margin-top: -11px; border-radius: 2px;
     background: oklch(19% .003 75 / .45); transition: background-color .2s, height .2s, margin-top .2s; }
@@ -945,6 +945,51 @@
   .cut-protect { height: 36px; padding: 0 14px 0 10px; border-radius: 18px; background: var(--fill); display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-2); white-space: nowrap; }
   .cut-protect .dot { width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px oklch(19% .003 75 / .3); }
   .cut-protect[aria-pressed="true"] { color: var(--ink); } .cut-protect[aria-pressed="true"] .dot { box-shadow: inset 0 0 0 5px var(--ink); }
+  /* ===================== Komponenten v2 (Dez 2026) =====================
+     Etwas eckiger, aber weich: Radius ≈ 30 % der Höhe statt Kapsel. Gleiche Radien für gleiche Dinge.
+     Steuerelemente 44 px → 14 px · klein 32–40 px → 11 px · Innenteile (Segment, Daumen) → 10 px
+     Tags → 8 px · Gruppen/Karten → 18 px · Fenster (Sheets, Panel, Editor) → 28 px
+     Der Foto-Screen (Karte, Kamera-Leiste, Werkzeug-Dock, Tabs) bleibt rund wie bisher. */
+  :root { --r-ctl: 14px; --r-ctl-sm: 11px; --r-in: 10px; --r-tag: 8px; --r-box: 18px; --r-sheet: 28px; --field: oklch(19% .003 75 / .055); --field-dark: oklch(100% 0 0 / .08); }
+  /* Buttons */
+  .btn { border-radius: var(--r-ctl); }
+  .btn.lg { border-radius: 16px; }
+  .card .btn, .card .chip, #panelCam .btn, .tools .btn, .tabbar button, .me-pill .btn { border-radius: var(--r-full); }
+  .sheet .btn.ghost, .pn .btn.ghost { box-shadow: inset 0 0 0 1px oklch(100% 0 0 / .14); }
+  .pn .btn.ghost { box-shadow: inset 0 0 0 1px oklch(19% .003 75 / .12); }
+  /* Segment-Switch, Größen, Sprache, Auswahl-Knöpfe */
+  .seg, .set-seg, .lsw, .sizes { border-radius: var(--r-ctl); }
+  .seg button, .set-seg button, .lsw button, .lsw-thumb, .sizes button { border-radius: var(--r-in); }
+  .opt, .fl-dock .fl-all, .otp-to, .ft-links a, .ft-links button { border-radius: var(--r-ctl-sm); }
+  .otp-to em { border-radius: 7px; }
+  /* Schalter-Zeilen, Einstellungen, Gruppen, Karten */
+  .sw, .set-row, .set-group, .prof, .acct-quota, .as-cr, .ps-prev { border-radius: var(--r-box); }
+  .set-group > .set-row { border-radius: 0; }
+  .pn .set-group { background: oklch(97.3% .002 75); }
+  .pn .set-row > span:first-of-type { color: var(--ink); } .pn .set-row .dim { color: var(--text-2); }
+  /* Eingabefelder: gefüllt, ohne Rahmen, Fokus mit feinem Ring */
+  .sheet input.acct-mail { border: 0; border-radius: var(--r-ctl); background: var(--field-dark); height: 50px; padding: 0 16px; }
+  .sheet input.acct-mail:focus { outline: none; box-shadow: 0 0 0 2px oklch(100% 0 0 / .35); }
+  .sheet textarea, .linkbox, .lr-text, .og-card { border-radius: var(--r-ctl); }
+  .prof input, .as-name-in, .fl-name { border-radius: var(--r-in); }
+  .otp-box { border-radius: 12px; }
+  /* Feld-Label über dem Feld (statt halb auf dem Rand), Hinweistext darunter */
+  .field { display: grid; gap: 6px; } .acct-label { position: static; translate: none; padding: 0 2px; background: none; font-size: 13px; line-height: 18px; }
+  .field-hint { font-size: 13px; line-height: 18px; color: oklch(100% 0 0 / .45); } .pn .field-hint { color: var(--text-3); }
+  .g-btn, .g-over, .sum-print, .wl-done, .fl-selbtn, .info .card-go { border-radius: var(--r-ctl); }
+  .fl-view .bar .pill { border-radius: 16px; } .fl-dock { border-radius: 18px; }
+  /* Tags: klein, 8 px */
+  .as-chip, .swatches span, .wl-chip, .rb .badge { border-radius: var(--r-tag); }
+  /* Fenster */
+  .sheet { border-radius: var(--r-sheet); }
+  .pn { border-radius: var(--r-sheet) var(--r-sheet) 0 0; }
+  @media (min-width: 681px) { .pn { border-radius: var(--r-sheet); } }
+  .cutbox { border-radius: var(--r-sheet); } .cutstage { border-radius: calc(var(--r-sheet) - var(--s2)); }
+  .cuttools { border-radius: var(--r-ctl); }
+  /* Regler: Laufzeit und Editor-Zeilen */
+  .ttl-track { border-radius: var(--r-ctl); } .ttl-track .fill { border-radius: var(--r-ctl); }
+  .adj, .adj::before { border-radius: var(--r-ctl); }
+  .looks button { border-radius: var(--r-ctl); } .looks canvas { border-radius: var(--r-in); }
 </style>
 <style id="pageSize">@page { size: 210mm 297mm; margin: 0; }</style>
 </head>
