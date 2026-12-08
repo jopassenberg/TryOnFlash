@@ -171,7 +171,11 @@ async function api(req, env, url, who) {
     const [users, new7, unlimited, withTokens, uses] = await Promise.all([
       count(env, "profiles"), count(env, "profiles", `&created_at=gte.${d7}`), count(env, "profiles", "&plan=eq.unlimited"),
       count(env, "profiles", "&tokens=gt.0"), count(env, "motif_uses", `&period=eq.${month.toISOString().slice(0, 10)}`)]);
-    return json({ users, new7, unlimited, withTokens, usesThisMonth: uses });
+    // Anmeldungen pro Tag für die letzten 3 Kalendermonate (Punktraster in der Übersicht)
+    const from = new Date(); from.setUTCDate(1); from.setUTCMonth(from.getUTCMonth() - 2); from.setUTCHours(0, 0, 0, 0);
+    const { data: rows } = await sb(env, `/rest/v1/profiles?select=created_at&created_at=gte.${from.toISOString()}&limit=20000`);
+    const daily = {}; for (const r of rows) { const d = r.created_at.slice(0, 10); daily[d] = (daily[d] || 0) + 1; }
+    return json({ users, new7, unlimited, withTokens, usesThisMonth: uses, daily });
   }
 
   if (p === "/api/users") { // Nutzer: Auth (E-Mail, letzte Anmeldung) + Profil (Credits, Tarif)

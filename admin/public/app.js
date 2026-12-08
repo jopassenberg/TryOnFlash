@@ -32,14 +32,17 @@ const setupHint = () => ME && (!ME.supabase || !ME.stripe) ? `<div class="banner
 // ---------- Ansichten ----------
 const VIEWS = {
   async home() {
-    main.innerHTML = `<div class="head"><div><h1>Übersicht</h1><p>Wie es Stencit gerade geht</p></div></div>${setupHint()}<div class="kpis" id="kpis"></div>
-      <div class="card"><h2>Letzte Änderungen</h2><div id="last"></div></div>`;
+    const name = (ME?.email || "").split("@")[0], hi = name && !/^(studio|admin|info|hallo)$/i.test(name) ? `Hallo, ${esc(name[0].toUpperCase() + name.slice(1))}` : "Hallo";
+    main.innerHTML = `<div class="head"><div><p class="hello">${hi}</p><h1>Wie es Stencit gerade geht</h1></div></div>${setupHint()}<div class="kpis" id="kpis"></div>
+      <div class="grid2"><div class="card"><div><h2>Neue Nutzer</h2><p class="sub">Jeder Punkt ist ein Tag, je heller, desto mehr Anmeldungen</p></div><div id="dots"><div class="empty">Lädt …</div></div></div>
+      <div class="card"><h2>Letzte Änderungen</h2><div id="last"></div></div></div>`;
     try {
       const s = await api("/api/stats");
       $("#kpis").innerHTML = [["Nutzer gesamt", s.users], ["Neu in 7 Tagen", s.new7], ["Unlimited", s.unlimited], ["Mit gekauften Credits", s.withTokens], ["Motive diesen Monat", s.usesThisMonth]]
-        .map(([t, v]) => `<div class="kpi"><span>${t}</span><b>${(v ?? 0).toLocaleString("de-DE")}</b></div>`).join("");
-    } catch (e) { $("#kpis").innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
-    try { const { audit } = await api("/api/audit"); $("#last").innerHTML = auditTable(audit.slice(0, 8)); } catch (e) { $("#last").innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+        .map(([t, v], i) => `<div class="kpi"><span>${i === 1 ? "<i></i>" : ""}${t}</span><b>${(v ?? 0).toLocaleString("de-DE")}</b></div>`).join("");
+      $("#dots").innerHTML = dotMonths(s.daily || {});
+    } catch (e) { $("#kpis").innerHTML = `<div class="empty">${esc(e.message)}</div>`; $("#dots").innerHTML = ""; }
+    try { const { audit } = await api("/api/audit"); $("#last").innerHTML = auditList(audit.slice(0, 6)); } catch (e) { $("#last").innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
   },
 
   async users() {
@@ -64,7 +67,7 @@ const VIEWS = {
         <div class="row" style="align-items:end">
           <div class="field" style="flex:2;min-width:180px"><label>Name (sieht der Kunde)</label><input class="input" id="pName" placeholder="10 Credits"></div>
           <div class="field"><label>Credits</label><input class="input" id="pCredits" type="number" min="1" max="1000" value="10" style="width:110px"></div>
-          <div class="field"><label>Preis in € (inkl. MwSt.)</label><input class="input" id="pAmount" type="number" min=".5" step=".01" value="4.99" style="width:140px"></div>
+          <div class="field"><label>Endpreis in €</label><input class="input" id="pAmount" type="number" min=".5" step=".01" value="4.99" style="width:140px"></div>
           <button class="btn primary" id="pCreate">Anlegen</button></div>
         <p class="hint">Das Paket wird als Produkt mit Preis in Stripe angelegt. Die Zahl der Credits steht in den Metadaten (stencit_credits), daran erkennt die App nach dem Kauf, wie viele Credits sie gutschreibt.</p></div>`;
     const load = async () => { try { const { packages } = await api("/api/stripe/packages");
@@ -131,6 +134,21 @@ const VIEWS = {
   },
 };
 
+// Punktraster: 3 Monate, je Monat eine Reihe mit einem Punkt pro Tag
+function dotMonths(daily) {
+  const now = new Date(), max = Math.max(1, ...Object.values(daily));
+  return [2, 1, 0].map(back => {
+    const m = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - back, 1)), days = new Date(Date.UTC(m.getUTCFullYear(), m.getUTCMonth() + 1, 0)).getUTCDate();
+    let sum = 0; const dots = Array.from({ length: 31 }, (_, i) => {
+      if (i >= days) return `<i class="off"></i>`;
+      const key = new Date(Date.UTC(m.getUTCFullYear(), m.getUTCMonth(), i + 1)).toISOString().slice(0, 10), n = daily[key] || 0; sum += n;
+      const lvl = n ? Math.min(3, 1 + Math.floor((n / max) * 2.999)) : 0;
+      return `<i class="${lvl ? "l" + lvl : ""}" title="${day(key)}: ${n}"></i>`;
+    }).join("");
+    return `<div class="dots-month"><div class="dots-head"><span>${m.toLocaleDateString("de-DE", { month: "long", year: "numeric", timeZone: "UTC" })}</span><b>${sum.toLocaleString("de-DE")}</b></div><div class="dots">${dots}</div></div>`;
+  }).join("");
+}
+const auditList = list => list?.length ? `<dl class="info">${list.map(a => `<div><dt>${esc(ACTIONS[a.action] || a.action)}<br><span class="hint">${date(a.created_at)}</span></dt><dd class="muted" style="max-width:60%">${auditText(a)}</dd></div>`).join("")}</dl>` : `<div class="empty">Noch keine Einträge</div>`;
 const planTag = u => u.plan === "unlimited" && (!u.plan_until || new Date(u.plan_until) > new Date()) ? `<span class="tag dark">Unlimited${u.plan_until ? " bis " + day(u.plan_until) : ""}</span>` : `<span class="tag">Free</span>`;
 function auditText(a) {
   const d = a.details || {};
@@ -144,7 +162,7 @@ const auditTable = list => list?.length ? `<table><thead><tr><th>Zeit</th><th>We
   <tr style="cursor:default"><td class="muted">${date(a.created_at)}</td><td class="muted">${esc(a.actor)}</td><td>${esc(ACTIONS[a.action] || a.action)}</td><td>${auditText(a)}</td></tr>`).join("")}</tbody></table>` : `<div class="empty">Noch keine Einträge</div>`;
 
 // ---------- Dokumente: Zeile, Hochladen, Detail ----------
-const docRow = d => `<button class="doc" data-doc="${d.id}"><span class="ic ${d.mime === "application/pdf" ? "pdf" : ""}">${d.mime === "application/pdf" ? "PDF" : "BILD"}</span>
+const docRow = d => `<button class="doc" data-doc="${d.id}"><span class="dic ${d.mime === "application/pdf" ? "pdf" : ""}">${d.mime === "application/pdf" ? "PDF" : "BILD"}</span>
   <span><b>${esc(d.title)}</b><span class="meta"><span class="tag">${esc(CATS[d.category] || d.category)}</span>${d.doc_date ? `<span>${day(d.doc_date)}</span>` : ""}${d.tags.map(x => `<span>#${esc(x)}</span>`).join("")}</span></span>
   <span class="muted hide-sm" style="font-size:13px">${size(d.size)}</span></button>`;
 // Aus dem Dateinamen raten: Datum, Kategorie, Titel
@@ -255,6 +273,7 @@ async function userDrawer(id) {
 // ---------- Start ----------
 function go(view) {
   document.querySelectorAll("nav [data-view]").forEach(b => b.dataset.view === view ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
+  const b = document.querySelector(`nav [data-view="${view}"]`); $("#crumb").innerHTML = b ? b.innerHTML : "";
   location.hash = view; VIEWS[view](); }
 document.querySelectorAll("nav [data-view]").forEach(b => b.onclick = () => go(b.dataset.view));
 (async () => {

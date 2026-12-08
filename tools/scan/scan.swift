@@ -7,6 +7,7 @@
 //     --gray   Schwarz-Weiß wie ein Kopierer (für reine Textdokumente)
 //     --card   Ausweis/Karte: alle Bilder in Originalgröße (85,6 × 54 mm) untereinander auf eine A4-Seite
 // Ohne Flags: Farbe, jedes Foto wird eine A4-Seite.
+// Gedrehte Fotos: Grad im Uhrzeigersinn an den Namen hängen, z. B. foto3.jpg@90 (auch @180, @270).
 import Foundation
 import CoreImage
 import CoreImage.CIFilterBuiltins
@@ -37,16 +38,19 @@ func quad(_ img: CIImage) -> (CGPoint, CGPoint, CGPoint, CGPoint)? {
 }
 
 // 2 · gerade rücken, 3 · Licht ausgleichen, 4 · Kontrast, 5 · schärfen
-func clean(_ url: URL) -> CIImage? {
+func clean(_ arg: String) -> CIImage? {
+  let parts = arg.split(separator: "@", omittingEmptySubsequences: false), rot = parts.count > 1 ? Int(parts.last!) ?? 0 : 0
+  let url = URL(fileURLWithPath: rot != 0 ? parts.dropLast().joined(separator: "@") : arg)
   guard var img = CIImage(contentsOf: url, options: [.applyOrientationProperty: true]) else { print("Nicht lesbar: \(url.path)"); return nil }
+  if rot != 0 { img = img.transformed(by: CGAffineTransform(rotationAngle: -CGFloat(rot) * .pi / 180)) }
   img = img.transformed(by: CGAffineTransform(translationX: -img.extent.minX, y: -img.extent.minY))
   if let q = quad(img) {
     let f = CIFilter.perspectiveCorrection(); f.inputImage = img
     f.topLeft = q.0; f.topRight = q.1; f.bottomLeft = q.2; f.bottomRight = q.3
     if let o = f.outputImage { img = o.transformed(by: CGAffineTransform(translationX: -o.extent.minX, y: -o.extent.minY)) }
   } else { print("Kein Dokumentrand gefunden, nehme das ganze Bild: \(url.lastPathComponent)") }
-  // Rand 0,6 % abschneiden: keine dunklen Kanten vom Tisch
-  let r0 = img.extent, inset = max(r0.width, r0.height) * 0.006
+  // Rand 1,2 % abschneiden: keine dunklen Kanten vom Tisch
+  let r0 = img.extent, inset = max(r0.width, r0.height) * 0.012
   img = img.cropped(to: r0.insetBy(dx: inset, dy: inset)); img = img.transformed(by: CGAffineTransform(translationX: -img.extent.minX, y: -img.extent.minY))
   let e = img.extent, s = max(e.width, e.height)
   // Papierhelligkeit an jeder Stelle schätzen: Schrift wegfiltern (Maximum), dann weich zeichnen. Bild ÷ Papier = weißes Papier,
@@ -81,7 +85,7 @@ func jpeg(_ img: CIImage, maxSide: CGFloat) -> CGImage? {
 let A4 = CGRect(x: 0, y: 0, width: 595.28, height: 841.89), mm = 72 / 25.4
 var box = A4
 guard let pdf = CGContext(URL(fileURLWithPath: out) as CFURL, mediaBox: &box, [kCGPDFContextTitle: title, kCGPDFContextCreator: "Stencit Scan"] as CFDictionary) else { print("PDF nicht anlegbar"); exit(1) }
-let pages = inputs.compactMap { clean(URL(fileURLWithPath: $0)) }
+let pages = inputs.compactMap { clean($0) }
 if card { // Ausweis/Karte: Originalgröße, untereinander mit Abstand, mittig auf A4
   pdf.beginPDFPage(nil); pdf.setFillColor(CGColor(gray: 1, alpha: 1)); pdf.fill(A4)
   let w = 85.6 * mm, gap = 12 * mm, items = pages.compactMap { jpeg($0, maxSide: 1400) }
