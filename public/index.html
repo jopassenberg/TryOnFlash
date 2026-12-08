@@ -1080,6 +1080,9 @@
   #cutTools { display: grid; grid-template-columns: repeat(4, 1fr); width: 100%; height: auto; flex: 1 1 100%; }
   #cutTools button { flex-direction: column; justify-content: center; gap: 3px; height: 54px; padding: 0 2px; font-size: 12px; white-space: nowrap; }
   #cutUndo2 { display: none; }
+  .cut .btn, .cut .sw, .cut .ib-dark, .cut-busy span { border-radius: 999px; corner-shape: round; }
+  #cut .cutstage .status { display: none; } /* Erklärung steht unter den Werkzeugen, nichts liegt übers Bild */
+  .cut .sw { padding: 8px 10px 8px 20px; }
   .cut-legend span { display: inline-flex; align-items: center; gap: 6px; } .cut-legend i { width: 10px; height: 10px; border-radius: 3px; }
   .cut-legend .k { background: #fff; box-shadow: inset 0 0 0 2px oklch(72% .2 145); } .cut-legend .x { background: rgb(219 26 29 / .75); }
   /* Leisten (Umschalter, Werkzeug- und Tab-Leisten, Regler) ganz rund wie Pillen, ebenso die Knöpfe darin */
@@ -1225,7 +1228,7 @@
       </div>
       <div class="cutstage" id="cutStage">
         <canvas id="cutCanvas"></canvas>
-        <div class="cut-busy" id="cutBusy" hidden><span>Hintergrund wird entfernt …</span></div>
+        <div class="cut-busy" id="cutBusy" hidden><span>Bild wird vorbereitet …</span></div>
         <div class="cut-legend" id="cutLegend" hidden><span><i class="k"></i>Bleibt</span><span><i class="x"></i>Wird entfernt</span></div>
                 <div class="status" data-s="ok"><span class="dot"></span><span id="cutHint">Tattoo umfahren</span></div>
         <div class="cuttools">
@@ -2445,7 +2448,7 @@ const CUT = { img: null, ink: null, mask: null, hasMask: false, comp: null, dirt
   size: 28, zoom: 1, px: 0, py: 0, fit: 1, hist: [], path: null, drawing: false, last: null, hover: null, raf: 0, ptrs: new Map(), pinch: null };
 const HINT = { crop: "Ecken ziehen: Ausschnitt wählen", lasso: "Ums Motiv fahren", erase: "Wischen: wird rot = wird entfernt", paint: "Über Rotes malen: kommt zurück" };
 const TOOL_NOTE = {
-  crop: "<b>Zuschneiden</b> Zieh an den Ecken oder Kanten des Rahmens, bis nur noch das Motiv drin ist. Alles außerhalb wird rot und fällt weg.",
+  crop: "<b>Zuschneiden</b> Zieh an den Ecken oder Kanten des Rahmens, bis nur noch das Motiv drin ist. Alles außerhalb wird abgedunkelt und fällt weg.",
   lasso: "<b>Lasso</b> Mit dem Finger einmal ums Motiv fahren. Alles innerhalb bleibt, alles außerhalb wird rot und fällt weg.",
   erase: "<b>Radieren</b> Über alles wischen, was nicht zum Motiv gehört, etwa ein Datum oder einen Fleck. Was du wegwischst, wird rot.",
   paint: "<b>Zurückholen</b> Über rote Stellen malen, die doch zum Motiv gehören. Sie werden wieder normal." };
@@ -2460,7 +2463,7 @@ function openCut(c, opts = {}) {
   Object.assign(CUT, { img: c, ink: null, mask: canvasOf(c.width, c.height), comp: canvasOf(c.width, c.height), hasMask: false, dirty: true,
     opaque: isOpaque(c), hist: [], path: null, drawing: false, zoom: 1, px: 0, py: 0, ptrs: new Map(), pinch: null,
     look: "color", shade: true, lookKey: "", lookCanvas: null, paper: null, onDone: opts.onDone || null, crop: { x0: 0, y0: 0, x1: c.width, y1: c.height }, drag: null });
-  setStyle("orig");
+  setStyle("orig"); if (!opts.restore) CUT.bg = false; // neues Bild: Hintergrund bleibt, bis man „Hintergrund entfernen“ einschaltet
   $("#cutOk").textContent = opts.okLabel || "Übernehmen";
   if (opts.restore) { // gespeichertes Flash bearbeiten: Auswahl, Stil und Hintergrund wie beim letzten Mal
     const R = opts.restore; if (R.bg !== undefined) CUT.bg = R.bg;
@@ -2611,11 +2614,11 @@ function drawCut() {
     const cg = CUT.comp.getContext("2d"); cg.globalCompositeOperation = "source-over"; cg.clearRect(0, 0, W, H);
     cg.drawImage(source(), 0, 0);
     if (M) { cg.globalCompositeOperation = "destination-in"; cg.drawImage(M, 0, 0); }
-    // Rot-Ebene: alles, was entfernt ist (Maske leer)
-    if (M) { const rc = CUT.red && CUT.red.width === W && CUT.red.height === H ? CUT.red : (CUT.red = canvasOf(W, H)), rg = rc.getContext("2d");
+    // Rot-Ebene: nur was radiert/mit dem Lasso entfernt ist (außerhalb des Zuschnitts wird abgedunkelt statt rot)
+    if (CUT.hasMask) { const rc = CUT.red && CUT.red.width === W && CUT.red.height === H ? CUT.red : (CUT.red = canvasOf(W, H)), rg = rc.getContext("2d");
       rg.globalCompositeOperation = "copy"; rg.fillStyle = "rgb(219,26,29)"; rg.fillRect(0, 0, W, H);
-      rg.globalCompositeOperation = "destination-out"; rg.drawImage(M, 0, 0); rg.globalCompositeOperation = "source-over"; }
-    $("#cutLegend").hidden = !active;
+      rg.globalCompositeOperation = "destination-out"; rg.drawImage(CUT.mask, 0, 0); rg.globalCompositeOperation = "source-over"; }
+    $("#cutLegend").hidden = !CUT.hasMask;
     CUT.dirty = false;
   }
   g.clearRect(0, 0, W, H);
@@ -2623,7 +2626,8 @@ function drawCut() {
   // sich her und sieht jederzeit, was weg ist (und wo man mit „Zurückholen“ etwas zurückholen kann).
   const lassoing = CUT.drawing && CUT.tool === "lasso" && CUT.path?.length > 2;
   // Entferntes: Bild nur schwach, darüber deutlich rot. Im Schritt „Bearbeiten“ ist Entferntes einfach weg.
-  if (active && !lassoing && CUT.step === 1) { g.save(); g.globalAlpha = .35; g.drawImage(source(), 0, 0); if (CUT.red) { g.globalAlpha = .55; g.drawImage(CUT.red, 0, 0); } g.restore(); }
+  if (active && !lassoing && CUT.step === 1) { g.save(); g.globalAlpha = .35; g.drawImage(source(), 0, 0); if (CUT.red && CUT.hasMask) { g.globalAlpha = .55; g.drawImage(CUT.red, 0, 0); } g.restore(); }
+  if (CUT.step === 1 && cropped()) { const C = CUT.crop; g.save(); g.beginPath(); g.rect(0, 0, W, H); g.rect(C.x0, C.y0, C.x1 - C.x0, C.y1 - C.y0); g.fillStyle = "rgba(12,12,12,.62)"; g.fill("evenodd"); g.restore(); }
   if (lassoing) { // beim Umfahren: die Fläche innen hell, außen dunkel – so sieht man schon vorher, was ausgewählt wird
     g.save(); g.beginPath(); g.rect(0, 0, W, H); trace(g, CUT.path); g.closePath(); g.fillStyle = "rgba(10,10,10,.6)"; g.fill("evenodd");
     g.beginPath(); trace(g, CUT.path); g.closePath(); g.fillStyle = "rgba(255,255,255,.4)"; g.fill(); g.restore();
@@ -2658,16 +2662,19 @@ function effMask() {
   if (CUT.hasMask) { g.globalCompositeOperation = "destination-in"; g.drawImage(CUT.mask, 0, 0); }
   g.globalCompositeOperation = "source-over"; return e;
 }
-function drawCropFrame(g, lw) {
-  const C = CUT.crop, w = C.x1 - C.x0, h = C.y1 - C.y0, L = Math.min(22 / (CUT.fit * CUT.zoom), w / 3, h / 3);
-  // dunkler Schatten unter weißen Linien: auf hellem Papier und dunklen Fotos gleich gut sichtbar
-  const line = (wd, col) => { g.lineWidth = wd; g.strokeStyle = col; g.stroke(); };
-  g.save(); g.beginPath(); g.rect(C.x0, C.y0, w, h); line(lw * 4, "rgba(0,0,0,.35)"); line(lw * 1.8, "#fff");
-  g.beginPath(); for (const f of [1 / 3, 2 / 3]) { g.moveTo(C.x0 + w * f, C.y0); g.lineTo(C.x0 + w * f, C.y1); g.moveTo(C.x0, C.y0 + h * f); g.lineTo(C.x1, C.y0 + h * f); } // Drittel-Linien
-  line(lw * 2.5, "rgba(0,0,0,.12)"); line(lw, "rgba(255,255,255,.7)");
-  const i = lw * 3; g.lineCap = "round"; g.lineJoin = "round"; g.beginPath(); // Ecken-Griffe, etwas nach innen, damit sie am Bildrand nicht abgeschnitten sind
-  for (const [x, y, dx, dy] of [[C.x0 + i, C.y0 + i, 1, 1], [C.x1 - i, C.y0 + i, -1, 1], [C.x0 + i, C.y1 - i, 1, -1], [C.x1 - i, C.y1 - i, -1, -1]]) { g.moveTo(x, y + dy * L); g.lineTo(x, y); g.lineTo(x + dx * L, y); }
-  line(lw * 8, "rgba(0,0,0,.35)"); line(lw * 5, "#fff"); g.restore();
+function drawCropFrame(g, lw) { // wie in Foto-Apps: dünner weißer Rahmen, kräftige Ecken, kurze Griffe mittig an den Kanten
+  const C = CUT.crop, w = C.x1 - C.x0, h = C.y1 - C.y0, t = lw * 3, L = Math.min(20 / (CUT.fit * CUT.zoom), w / 3, h / 3), E = Math.min(18 / (CUT.fit * CUT.zoom), w / 4, h / 4);
+  g.save(); g.shadowColor = "rgba(0,0,0,.35)"; g.shadowBlur = 3;
+  g.lineWidth = lw; g.strokeStyle = "rgba(255,255,255,.95)"; g.strokeRect(C.x0 + lw / 2, C.y0 + lw / 2, w - lw, h - lw);
+  if (CUT.drag) { g.beginPath(); for (const f of [1 / 3, 2 / 3]) { g.moveTo(C.x0 + w * f, C.y0); g.lineTo(C.x0 + w * f, C.y1); g.moveTo(C.x0, C.y0 + h * f); g.lineTo(C.x1, C.y0 + h * f); } // Drittel-Linien nur beim Ziehen
+    g.lineWidth = lw * .8; g.strokeStyle = "rgba(255,255,255,.55)"; g.stroke(); }
+  g.fillStyle = "#fff"; g.shadowBlur = 4;
+  const bar = (x, y, bw, bh) => g.fillRect(x, y, bw, bh);
+  for (const [x, y, dx, dy] of [[C.x0, C.y0, 1, 1], [C.x1, C.y0, -1, 1], [C.x0, C.y1, 1, -1], [C.x1, C.y1, -1, -1]]) { // Ecken als L
+    bar(dx > 0 ? x : x - L, dy > 0 ? y : y - t, L, t); bar(dx > 0 ? x : x - t, dy > 0 ? y : y - L, t, L); }
+  const mx = C.x0 + w / 2, my = C.y0 + h / 2; // Kanten-Griffe
+  bar(mx - E / 2, C.y0, E, t); bar(mx - E / 2, C.y1 - t, E, t); bar(C.x0, my - E / 2, t, E); bar(C.x1 - t, my - E / 2, t, E);
+  g.restore();
 }
 function cropHit(p) { // welcher Teil des Rahmens liegt unter dem Finger
   const C = CUT.crop, t = 26 / (CUT.fit * CUT.zoom), nx = Math.abs(p.x - C.x0) < t, fx = Math.abs(p.x - C.x1) < t, ny = Math.abs(p.y - C.y0) < t, fy = Math.abs(p.y - C.y1) < t;
@@ -2982,9 +2989,19 @@ function editMotif(m = S.motif) {
     selectMotif(m);
   } });
 }
+// Motiv ganz ins sichtbare Bild holen (Karte zeigt das Foto angeschnitten): erst kleiner machen, dann verschieben
+function fitMotif() {
+  if (!S.motif || !S.anchor || !S.photo || !view.clientWidth) return;
+  const k = view.clientWidth / view.width, W = Math.min(view.width, stage.clientWidth / k), H = Math.min(view.height, stage.clientHeight / k);
+  const x0 = (view.width - W) / 2, y0 = (view.height - H) / 2, pad = Math.min(W, H) * .08, bx = W - 2 * pad, by = H - 2 * pad;
+  const ext = () => { const { w, h } = motifSizePx(1), r = S.rot * Math.PI / 180, c = Math.abs(Math.cos(r)), sn = Math.abs(Math.sin(r)); return { bw: w * c + h * sn, bh: w * sn + h * c }; };
+  let { bw, bh } = ext(); const f = Math.min(1, bx / bw, by / bh);
+  if (f < 1) { S.sizeCm = Math.max(1, S.sizeCm * f * .98); ({ bw, bh } = ext()); }
+  S.anchor = { x: clamp(S.anchor.x, x0 + pad + bw / 2, Math.max(x0 + pad + bw / 2, x0 + W - pad - bw / 2)), y: clamp(S.anchor.y, y0 + pad + bh / 2, Math.max(y0 + pad + bh / 2, y0 + H - pad - bh / 2)) };
+}
 function selectMotif(m) {
   if (!S.restore && !m.demo) sessionSave({ motif: m.canvas, place: null });
-  S.motif = m; S.inked = null; S.ink = null; renderThumbs(); $("#ink").disabled = false; setStep(3); updateInfo(); schedule();
+  S.motif = m; if (!S.restore) fitMotif(); S.inked = null; S.ink = null; renderThumbs(); $("#ink").disabled = false; setStep(3); updateInfo(); schedule();
   status(touchUI() ? "Ziehen, zwei Finger drehen und zoomen" : "", "ok");
 }
 function stickerThumb(m) { // small sticker image for the motif tray (readable on the dark dock)
