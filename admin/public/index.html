@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow"><title>Stencit Admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400&display=swap" rel="stylesheet">
+<style>
+  /* Stencit Admin Center · Komponenten v2 (hell, Radien 14/11/10/8/18/28) */
+  :root { --ink: oklch(19% .003 75); --text-2: oklch(54% .005 75); --text-3: oklch(68% .005 75); --bg: #f6f5f3; --card: #fff; --field: oklch(19% .003 75 / .055);
+    --group: oklch(97.3% .002 75); --line: oklch(19% .003 75 / .08); --accent: #DB1A1D; --green: oklch(62% .15 150);
+    --r-ctl: 14px; --r-ctl-sm: 11px; --r-in: 10px; --r-tag: 8px; --r-box: 18px; --r-sheet: 28px; }
+  * { box-sizing: border-box; } [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 400 15px/1.5 "Plus Jakarta Sans", system-ui, sans-serif; letter-spacing: -.011em; -webkit-font-smoothing: antialiased; }
+  button, input, select, textarea { font: inherit; color: inherit; letter-spacing: inherit; } button { border: 0; background: none; padding: 0; cursor: pointer; }
+  h1, h2, h3, p { margin: 0; font-weight: 400; }
+  .app { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; }
+  nav { padding: 20px 14px; display: flex; flex-direction: column; gap: 4px; border-right: 1px solid var(--line); background: #fff; position: sticky; top: 0; height: 100vh; }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 4px 10px 18px; font-size: 17px; } .brand i { width: 22px; height: 22px; border-radius: 7px; background: var(--ink); }
+  .brand small { margin-left: auto; font-size: 11px; padding: 2px 7px; border-radius: var(--r-tag); background: var(--field); color: var(--text-2); }
+  nav button { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 12px; border-radius: var(--r-ctl-sm); color: var(--text-2); text-align: left; }
+  nav button:hover { background: var(--group); color: var(--ink); } nav button[aria-current="page"] { background: var(--ink); color: #fff; }
+  nav .soon { opacity: .45; pointer-events: none; } nav .soon::after { content: "bald"; margin-left: auto; font-size: 11px; }
+  nav .who { margin-top: auto; padding: 12px; border-radius: var(--r-box); background: var(--group); font-size: 13px; color: var(--text-2); display: grid; gap: 6px; }
+  nav .who b { font-weight: 400; color: var(--ink); word-break: break-all; }
+  main { padding: 28px 32px 60px; display: grid; gap: 20px; align-content: start; max-width: 1200px; }
+  .head { display: flex; align-items: end; justify-content: space-between; gap: 16px; flex-wrap: wrap; } .head h1 { font-size: 30px; letter-spacing: -.035em; } .head p { color: var(--text-2); }
+  .card { background: var(--card); border-radius: var(--r-box); padding: 20px; display: grid; gap: 14px; }
+  .card h2 { font-size: 17px; letter-spacing: -.015em; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+  .kpi { background: var(--card); border-radius: var(--r-box); padding: 18px; display: grid; gap: 6px; } .kpi span { color: var(--text-2); font-size: 13px; } .kpi b { font-weight: 400; font-size: 32px; letter-spacing: -.04em; line-height: 1; }
+  .tag { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px; border-radius: var(--r-tag); font-size: 12.5px; background: var(--field); color: var(--text-2); white-space: nowrap; }
+  .tag.ok { background: oklch(70% .17 150 / .14); color: oklch(42% .12 150); } .tag.warn { background: oklch(80% .15 75 / .2); color: oklch(45% .1 70); } .tag.bad { background: oklch(55% .2 27 / .1); color: var(--accent); } .tag.dark { background: var(--ink); color: #fff; }
+  .btn { height: 40px; padding: 0 16px; border-radius: var(--r-ctl-sm); display: inline-flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; }
+  .btn.primary { background: var(--ink); color: #fff; } .btn.secondary { background: var(--field); } .btn.outline { background: #fff; box-shadow: inset 0 0 0 1px oklch(19% .003 75 / .14); }
+  .btn.danger { background: oklch(55% .2 27 / .1); color: var(--accent); } .btn:disabled { opacity: .4; cursor: default; }
+  .input, select.input { height: 42px; padding: 0 14px; border: 0; border-radius: var(--r-ctl); background: var(--field); outline: none; min-width: 0; }
+  .input:focus { box-shadow: 0 0 0 2px oklch(19% .003 75 / .25); }
+  .field { display: grid; gap: 6px; } .field label { font-size: 13px; color: var(--text-2); } .hint { font-size: 13px; color: var(--text-3); }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; } th { text-align: left; font-weight: 400; color: var(--text-3); font-size: 12.5px; padding: 0 10px 8px; }
+  td { padding: 11px 10px; border-top: 1px solid var(--line); vertical-align: middle; } tbody tr { cursor: pointer; } tbody tr:hover td { background: var(--group); }
+  td.num { font-variant-numeric: tabular-nums; } .muted { color: var(--text-2); } .empty { padding: 24px; text-align: center; color: var(--text-3); }
+  .seg { display: inline-grid; grid-auto-flow: column; gap: 2px; padding: 4px; border-radius: var(--r-ctl); background: var(--field); }
+  .seg button { height: 34px; padding: 0 14px; border-radius: var(--r-in); color: var(--text-2); font-size: 14px; } .seg button[aria-pressed="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 2px oklch(0% 0 0 / .06); }
+  .stepper { display: inline-flex; align-items: center; gap: 2px; height: 42px; padding: 4px; border-radius: var(--r-ctl); background: var(--field); }
+  .stepper button { width: 34px; height: 34px; border-radius: var(--r-in); font-size: 18px; color: var(--text-2); } .stepper button:hover { background: #fff; color: var(--ink); }
+  .stepper input { width: 70px; text-align: center; border: 0; background: none; outline: none; font-variant-numeric: tabular-nums; }
+  .info { display: grid; } .info div { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); } .info dt { color: var(--text-2); } .info dd { margin: 0; text-align: right; word-break: break-all; }
+  /* Detail-Panel rechts */
+  .drawer-bg { position: fixed; inset: 0; background: oklch(19% .003 75 / .25); z-index: 20; }
+  .drawer { position: fixed; z-index: 21; top: 12px; right: 12px; bottom: 12px; width: min(480px, calc(100vw - 24px)); background: #fff; border-radius: var(--r-sheet); padding: 22px; overflow: auto; display: grid; gap: 16px; align-content: start; box-shadow: 0 24px 70px oklch(0% 0 0 / .14); }
+  .drawer .top { display: flex; justify-content: space-between; align-items: start; gap: 12px; } .drawer h3 { font-size: 20px; letter-spacing: -.025em; word-break: break-all; }
+  .x { width: 36px; height: 36px; border-radius: 50%; background: var(--field); display: grid; place-items: center; flex: none; }
+  .box { background: var(--group); border-radius: var(--r-box); padding: 16px; display: grid; gap: 12px; } .box h4 { margin: 0; font-weight: 400; font-size: 15px; }
+  /* Bestätigung */
+  .modal-bg { position: fixed; inset: 0; z-index: 30; background: oklch(19% .003 75 / .3); display: grid; place-items: center; padding: 16px; }
+  .modal { width: min(420px, 100%); background: #fff; border-radius: var(--r-sheet); padding: 22px; display: grid; gap: 14px; box-shadow: 0 24px 70px oklch(0% 0 0 / .16); }
+  .modal h3 { font-size: 20px; letter-spacing: -.025em; } .modal p { color: var(--text-2); }
+  .toast { position: fixed; z-index: 40; left: 50%; bottom: 24px; translate: -50% 0; padding: 11px 16px; border-radius: var(--r-ctl); background: var(--ink); color: #fff; font-size: 14px; }
+  .toast.err { background: var(--accent); }
+  .banner { padding: 14px 16px; border-radius: var(--r-box); background: oklch(80% .15 75 / .18); color: oklch(40% .09 70); font-size: 14px; }
+  @media (max-width: 860px) { .app { grid-template-columns: 1fr; } nav { position: static; height: auto; flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); padding: 10px; } .brand, nav .who { display: none; } main { padding: 18px 14px 50px; } .hide-sm { display: none; } }
+</style></head>
+<body>
+<div class="app">
+  <nav aria-label="Bereiche">
+    <div class="brand"><i></i>Stencit<small>Admin</small></div>
+    <button data-view="home" aria-current="page">Übersicht</button>
+    <button data-view="users">Nutzer</button>
+    <button data-view="packages">Credits &amp; Pakete</button>
+    <button data-view="payments">Zahlungen</button>
+    <button data-view="audit">Protokoll</button>
+    <button class="soon">Support</button>
+    <button class="soon">Feedback</button>
+    <div class="who">Angemeldet als <b id="me">…</b><span id="conn"></span></div>
+  </nav>
+  <main id="main"></main>
+</div>
+<script src="/app.js"></script>
+</body></html>
