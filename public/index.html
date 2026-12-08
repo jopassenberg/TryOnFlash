@@ -541,12 +541,12 @@
 
   /* ---------- Stencil-Editor ---------- */
   /* scrollbar, falls der Editor höher ist als der Bildschirm (iPhone mit Safari-Leisten) */
-  .cut { position: fixed; inset: 0; z-index: 20; display: grid; place-items: safe center; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
-    padding: max(var(--s4), env(safe-area-inset-top)) var(--s4) max(var(--s4), env(safe-area-inset-bottom)); background: oklch(97% .003 75 / .6);
-    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); animation: fadein .25s ease; }
+  /* Stencil erstellen: eine eigene ganze Seite (kein Fenster), Bild füllt den Platz, Werkzeuge darunter */
+  .cut { position: fixed; inset: 0; z-index: 20; display: flex; justify-content: center; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+    padding: max(var(--s3), env(safe-area-inset-top)) var(--s3) max(var(--s3), env(safe-area-inset-bottom)); background: var(--n-0); animation: fadein .25s ease; }
   @keyframes fadein { from { opacity: 0; } }
-  .cutbox { width: min(940px, 100%); display: grid; gap: var(--s2); padding: var(--s2); color: var(--ink); background: var(--n-0); border-radius: calc(var(--r-card) * var(--rk)); corner-shape: var(--cs); }
-  .cutstage { position: relative; overflow: hidden; border-radius: calc(calc(var(--r-card) - var(--s2)) * var(--rk)); corner-shape: var(--cs); height: min(68vh, 680px); height: min(64dvh, 680px); touch-action: none;
+  .cutbox { width: min(940px, 100%); min-height: 100%; display: flex; flex-direction: column; gap: var(--s2); color: var(--ink); }
+  .cutstage { position: relative; overflow: hidden; border-radius: calc(calc(var(--r-card) - var(--s2)) * var(--rk)); corner-shape: var(--cs); flex: 1 1 auto; min-height: 280px; touch-action: none;
     background: var(--n-100) radial-gradient(circle at center, oklch(19% .003 75 / .09) 1px, transparent 1.4px) 0 0 / 16px 16px; }
   #cutCanvas { position: absolute; left: 50%; top: 50%; display: block; touch-action: none; transform-origin: center; }
     box-shadow: 0 0 0 3px #fff, 0 0 0 4px oklch(0% 0 0 / .12); }
@@ -698,9 +698,8 @@
     .card > .panel .group:first-child { flex: 1; min-width: 0; }
     #panelCam { left: 0; right: 0; transform: none; }
     .thumbs { max-width: 100%; }
-    .cut { padding: max(var(--s2), env(safe-area-inset-top)) var(--s2) max(var(--s2), env(safe-area-inset-bottom)); place-items: start center; }
-    .cutbox { margin: auto 0; }
-    .cutstage { height: 52vh; height: 52dvh; min-height: 260px; }
+    .cut { padding: max(var(--s2), env(safe-area-inset-top)) var(--s2) max(var(--s2), env(safe-area-inset-bottom)); }
+    .cutstage { min-height: 240px; }
     .cutbox .panel .group { width: 100%; }
     .cutbox .panel .group.end > .btn { flex: 1; }
     .size { flex: 1 1 100%; width: auto; }
@@ -1016,7 +1015,7 @@
   .sheet { border-radius: calc(var(--r-sheet) * var(--rk)); corner-shape: var(--cs); }
   .pn { border-radius: calc(var(--r-sheet) * var(--rk)) calc(var(--r-sheet) * var(--rk)) 0 0; corner-shape: var(--cs); }
   @media (min-width: 681px) { .pn { border-radius: calc(var(--r-sheet) * var(--rk)); corner-shape: var(--cs); } }
-  .cutbox { border-radius: calc(var(--r-sheet) * var(--rk)); corner-shape: var(--cs); } .cutstage { border-radius: calc(calc(var(--r-sheet) - var(--s2)) * var(--rk)); corner-shape: var(--cs); }
+  .cutstage { border-radius: calc(calc(var(--r-sheet) - var(--s2)) * var(--rk)); corner-shape: var(--cs); }
   .cuttools { border-radius: calc(var(--r-ctl) * var(--rk)); corner-shape: var(--cs); }
   /* Regler: Editor-Zeilen (der Laufzeit-Slider beim Teilen bleibt wie er ist: rund, Logo-Knopf, roter Schein) */
   .adj, .adj::before { border-radius: calc(var(--r-ctl) * var(--rk)); corner-shape: var(--cs); }
@@ -1072,10 +1071,20 @@
   .cut-busy span { padding: 8px 14px; border-radius: calc(12px * var(--rk)); corner-shape: var(--cs); background: #fff; box-shadow: 0 4px 16px oklch(0% 0 0 / .08); }
   @keyframes cutsh { to { background-position: -150% 0; } }
   .cut-ba { justify-self: center; width: min(320px, 100%); display: grid; grid-template-columns: 1fr 1fr; }
-  #cut[data-step="1"] #cutAdj, #cut[data-step="1"] #cutBg, #cut[data-step="1"] .panel .group:first-child, #cut[data-step="1"] #cutNote, #cut[data-step="1"] .cuttools,
-  #cut[data-step="2"] #cutAdj, #cut[data-step="2"] #cutBg, #cut[data-step="2"] #cutBA,
-  #cut[data-step="3"] .panel .group:first-child, #cut[data-step="3"] #cutNote, #cut[data-step="3"] #cutBA, #cut[data-step="3"] .cuttools { display: none !important; }
-  #cut[data-step="1"] .cutstage .status { display: none; }
+  #cut[data-step="1"] #cutAdj, #cut[data-step="1"] #cutBg,
+  #cut[data-step="2"] .panel .group:first-child, #cut[data-step="2"] #cutNote, #cut[data-step="2"] .cuttools, #cut[data-step="2"] .cut-legend { display: none !important; }
+  /* Legende unten links: grün umrandet = bleibt, rot = wird entfernt */
+  .cut-legend { position: absolute; z-index: 4; left: var(--s3); bottom: var(--s3); display: flex; gap: 12px; padding: 7px 12px; border-radius: 999px; corner-shape: round;
+    background: var(--glass-light); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); font-size: 12px; color: var(--ink); pointer-events: none; }
+  /* Werkzeuge: vier gleich breite Knöpfe, Symbol über der Beschriftung; Rückgängig sitzt oben im Bild */
+  #cutTools { display: grid; grid-template-columns: repeat(4, 1fr); width: 100%; height: auto; flex: 1 1 100%; }
+  #cutTools button { flex-direction: column; justify-content: center; gap: 3px; height: 54px; padding: 0 2px; font-size: 12px; white-space: nowrap; }
+  #cutUndo2 { display: none; }
+  .cut-legend span { display: inline-flex; align-items: center; gap: 6px; } .cut-legend i { width: 10px; height: 10px; border-radius: 3px; }
+  .cut-legend .k { background: #fff; box-shadow: inset 0 0 0 2px oklch(72% .2 145); } .cut-legend .x { background: rgb(219 26 29 / .75); }
+  /* Leisten (Umschalter, Werkzeug- und Tab-Leisten, Regler) ganz rund wie Pillen, ebenso die Knöpfe darin */
+  .seg, .set-seg, .lsw, .sizes, .tabbar, .me-pill, .steps, .cuttools, .fl-bar, .fl-dock, .fl-view .bar .pill, .adj, .adj::before, .adj-v { border-radius: 999px; corner-shape: round; }
+  .seg button, .set-seg button, .lsw button, .lsw-thumb, .sizes button, .tabbar button, .me-pill > *, .fl-dock .rb, .fl-bar .rb, .fl-view .bar .rb, .fl-bar > *, .fl-dock > *, .fl-selbtn { border-radius: 999px; corner-shape: round; }
   /* Apple-artige Ecken: Superellipse statt Kreisbogen; damit die Ecke nicht enger wirkt, wird der Radius etwas größer */
   @supports (corner-shape: superellipse(2)) { :root { --cs: superellipse(1.5); --rk: 1.3; } }
   /* Knöpfe behalten die gewohnte Rundung (Kreisbogen, Originalradius) */
@@ -1085,7 +1094,7 @@
 </head>
 <body>
 <div id="panel"></div><div id="printSheet"></div><div id="acctSheet"></div><div id="printRoot" aria-hidden="true"></div>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="i-camera" viewBox="0 0 32 32"><path d="M29,26H3a1,1,0,0,1-1-1V8A1,1,0,0,1,3,7H9.46l1.71-2.55A1,1,0,0,1,12,4h8a1,1,0,0,1,.83.45L22.54,7H29a1,1,0,0,1,1,1V25A1,1,0,0,1,29,26ZM4,24H28V9H22a1,1,0,0,1-.83-.45L19.46,6H12.54L10.83,8.55A1,1,0,0,1,10,9H4Z"/><path d="M16,22a6,6,0,1,1,6-6A6,6,0,0,1,16,22Zm0-10a4,4,0,1,0,4,4A4,4,0,0,0,16,12Z"/></symbol><symbol id="i-upload" viewBox="0 0 32 32"><path d="M6 18L7.41 19.41 15 11.83 15 30 17 30 17 11.83 24.59 19.41 26 18 16 8 6 18zM6 8V4H26V8h2V4a2 2 0 00-2-2H6A2 2 0 004 4V8z"/></symbol><symbol id="i-image" viewBox="0 0 32 32"><path d="M19,14a3,3,0,1,0-3-3A3,3,0,0,0,19,14Zm0-4a1,1,0,1,1-1,1A1,1,0,0,1,19,10Z"/><path d="M26,4H6A2,2,0,0,0,4,6V26a2,2,0,0,0,2,2H26a2,2,0,0,0,2-2V6A2,2,0,0,0,26,4Zm0,22H6V20l5-5,5.59,5.59a2,2,0,0,0,2.82,0L21,19l5,5Zm0-4.83-3.59-3.59a2,2,0,0,0-2.82,0L18,19.17l-5.59-5.59a2,2,0,0,0-2.82,0L6,17.17V6H26Z"/></symbol><symbol id="i-depth" viewBox="0 0 32 32"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4 28 10.5 16 17 4 10.5Z"/><path d="M4 16.2 16 22.7l12-6.5" opacity=".7"/><path d="M4 21.9 16 28.4l12-6.5" opacity=".45"/></g></symbol><symbol id="i-card" viewBox="0 0 32 32"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="7" width="26" height="18" rx="3"/><path d="M3 12h26M7 20h6"/></g></symbol><symbol id="i-ink" viewBox="0 0 834.4 834.4"><g transform="translate(0,789.70)"><circle cx="417.20" cy="-697.63" r="92.07" fill="currentColor"/><circle cx="647.10" cy="-602.40" r="92.07" fill="currentColor"/><circle cx="742.33" cy="-372.50" r="92.07" fill="currentColor"/><circle cx="647.10" cy="-142.60" r="92.07" fill="currentColor"/><circle cx="417.20" cy="-47.37" r="92.07" fill="currentColor"/><circle cx="187.30" cy="-142.60" r="92.07" fill="currentColor"/><circle cx="92.07" cy="-372.50" r="92.07" fill="currentColor"/><circle cx="187.30" cy="-602.40" r="92.07" fill="currentColor"/><circle cx="417.20" cy="-372.50" r="92.07" fill="currentColor"/></g></symbol><symbol id="i-layers" viewBox="0 0 32 32"><path d="M16,24a.9967.9967,0,0,1-.4741-.12l-13-7L3.4741,15.12,16,21.8643,28.5259,15.12l.9482,1.7607-13,7A.9967.9967,0,0,1,16,24Z"/><path d="M16 30a.9967.9967 0 01-.4741-.12l-13-7L3.4741 21.12 16 27.8643 28.5259 21.12l.9482 1.7607-13 7A.9967.9967 0 0116 30zM16 18a.9967.9967 0 01-.4741-.12l-13-7a1 1 0 010-1.7607l13-7a.9982.9982 0 01.9482 0l13 7a1 1 0 010 1.7607l-13 7A.9967.9967 0 0116 18zM5.1094 10L16 15.8643 26.8906 10 16 4.1358z"/></symbol><symbol id="i-cube" viewBox="0 0 32 32"><path d="M28.5039,8.1362l-12-7a1,1,0,0,0-1.0078,0l-12,7A1,1,0,0,0,3,9V23a1,1,0,0,0,.4961.8638l12,7a1,1,0,0,0,1.0078,0l12-7A1,1,0,0,0,29,23V9A1,1,0,0,0,28.5039,8.1362ZM16,3.1577,26.0156,9,16,14.8423,5.9844,9ZM5,10.7412l10,5.833V28.2588L5,22.4258ZM17,28.2588V16.5742l10-5.833V22.4258Z"/></symbol><symbol id="i-chevron--down" viewBox="0 0 32 32"><path d="M16 22L6 12 7.4 10.6 16 19.2 24.6 10.6 26 12z"/></symbol><symbol id="i-renew" viewBox="0 0 32 32"><path d="M12 10H6.78A11 11 0 0127 16h2A13 13 0 006 7.68V4H4v8h8zM20 22h5.22A11 11 0 015 16H3a13 13 0 0023 8.32V28h2V20H20z"/></symbol><symbol id="i-add" viewBox="0 0 32 32"><path d="M17 15L17 8 15 8 15 15 8 15 8 17 15 17 15 24 17 24 17 17 24 17 24 15z"/></symbol><symbol id="i-arrow--left" viewBox="0 0 32 32"><path d="M14 26L15.41 24.59 7.83 17 28 17 28 15 7.83 15 15.41 7.41 14 6 4 16 14 26z"/></symbol><symbol id="i-compare" viewBox="0 0 32 32"><path d="M28,6H18V4a2,2,0,0,0-2-2H4A2,2,0,0,0,2,4V24a2,2,0,0,0,2,2H14v2a2,2,0,0,0,2,2H28a2,2,0,0,0,2-2V8A2,2,0,0,0,28,6ZM4,15h6.17L7.59,17.59,9,19l5-5L9,9,7.59,10.41,10.17,13H4V4H16V24H4ZM16,28V26a2,2,0,0,0,2-2V8H28v9H21.83l2.58-2.59L23,13l-5,5,5,5,1.41-1.41L21.83,19H28v9Z"/></symbol><symbol id="i-download" viewBox="0 0 32 32"><path d="M26 24v4H6V24H4v4H4a2 2 0 002 2H26a2 2 0 002-2h0V24zM26 14L24.59 12.59 17 20.17 17 2 15 2 15 20.17 7.41 12.59 6 14 16 24 26 14z"/></symbol><symbol id="i-undo" viewBox="0 0 32 32"><path d="M20,10H7.8149l3.5874-3.5859L10,5,4,11,10,17l1.4023-1.4146L7.8179,12H20a6,6,0,0,1,0,12H12v2h8a8,8,0,0,0,0-16Z"/></symbol><symbol id="i-center-to-fit" viewBox="0 0 32 32"><path d="M8 2L2 2 2 8 4 8 4 4 8 4 8 2zM24 2L30 2 30 8 28 8 28 4 24 4 24 2zM8 30L2 30 2 24 4 24 4 28 8 28 8 30zM24 30L30 30 30 24 28 24 28 28 24 28 24 30zM24 24H8a2.0023 2.0023 0 01-2-2V10A2.0023 2.0023 0 018 8H24a2.0023 2.0023 0 012 2V22A2.0023 2.0023 0 0124 24zM8 10V22H24V10z"/></symbol><symbol id="i-lasso" viewBox="0 0 32 32"><path d="M20,2H12A9.9842,9.9842,0,0,0,7.0349,20.6553C7.0249,20.7705,7,20.8818,7,21a3.9929,3.9929,0,0,0,2.9106,3.83A4.0049,4.0049,0,0,1,6,28H4v2H6a6.0044,6.0044,0,0,0,5.928-5.12,3.9966,3.9966,0,0,0,2.93-2.88H20A10,10,0,0,0,20,2ZM11,23a2,2,0,1,1,2-2A2.0025,2.0025,0,0,1,11,23Zm9-3H14.8579a3.9841,3.9841,0,0,0-7.15-1.2637A7.99,7.99,0,0,1,12,4h8a8,8,0,0,1,0,16Z"/></symbol><symbol id="i-erase" viewBox="0 0 32 32"><path d="M7 27H30V29H7zM27.38 10.51L19.45 2.59a2 2 0 00-2.83 0l-14 14a2 2 0 000 2.83L7.13 24h9.59L27.38 13.34A2 2 0 0027.38 10.51zM15.89 22H8L4 18l6.31-6.31 7.93 7.92zm3.76-3.76l-7.92-7.93L18 4 26 11.93z"/></symbol><symbol id="i-paint-brush" viewBox="0 0 32 32"><path d="M28.83,23.17,23,17.33V13a1,1,0,0,0-.29-.71l-10-10a1,1,0,0,0-1.42,0l-9,9a1,1,0,0,0,0,1.42l10,10A1,1,0,0,0,13,23h4.34l5.83,5.84a4,4,0,0,0,5.66-5.66ZM6,10.41l2.29,2.3,1.42-1.42L7.41,9,9,7.41l4.29,4.3,1.42-1.42L10.41,6,12,4.41,18.59,11,11,18.59,4.41,12Zm21.41,17a2,2,0,0,1-2.82,0l-6.13-6.12a1.8,1.8,0,0,0-.71-.29H13.41l-1-1L20,12.41l1,1v4.34a1,1,0,0,0,.29.7l6.12,6.14a2,2,0,0,1,0,2.82Z"/></symbol><symbol id="i-pen" viewBox="0 0 32 32"><path d="M27.3069,6.1069,30,3.4141,28.5859,2,25.8931,4.6929,24.8,3.6a1.9328,1.9328,0,0,0-2.8,0L4,21.6V28h6.4l18-18a1.9329,1.9329,0,0,0,0-2.8ZM9.6,26H6V22.4L23.4,5,27,8.6Z"/><path d="M8.136 7.5H18.863999999999997V9.5H8.136z" transform="rotate(-45 13.5 8.5)"/></symbol><symbol id="i-arrows--horizontal" viewBox="0 0 32 32"><path d="M11.41 26.59L7.83 23 28 23 28 21 7.83 21 11.41 17.41 10 16 4 22 10 28 11.41 26.59zM28 10L22 4 20.59 5.41 24.17 9 4 9 4 11 24.17 11 20.59 14.59 22 16 28 10z"/></symbol><symbol id="i-chevron--up" viewBox="0 0 32 32"><path d="M16 10L26 20 24.6 21.4 16 12.8 7.4 21.4 6 20z"/></symbol><symbol id="i-grid" viewBox="0 0 32 32"><path d="M12 4H6A2 2 0 004 6v6a2 2 0 002 2h6a2 2 0 002-2V6A2 2 0 0012 4zm0 8H6V6h6zM26 4H20a2 2 0 00-2 2v6a2 2 0 002 2h6a2 2 0 002-2V6A2 2 0 0026 4zm0 8H20V6h6zM12 18H6a2 2 0 00-2 2v6a2 2 0 002 2h6a2 2 0 002-2V20A2 2 0 0012 18zm0 8H6V20h6zM26 18H20a2 2 0 00-2 2v6a2 2 0 002 2h6a2 2 0 002-2V20A2 2 0 0026 18zm0 8H20V20h6z"/></symbol><symbol id="i-link" viewBox="0 0 32 32"><path d="M29.25,6.76a6,6,0,0,0-8.5,0l1.42,1.42a4,4,0,1,1,5.67,5.67l-8,8a4,4,0,1,1-5.67-5.66l1.41-1.42-1.41-1.42-1.42,1.42a6,6,0,0,0,0,8.5A6,6,0,0,0,17,25a6,6,0,0,0,4.27-1.76l8-8A6,6,0,0,0,29.25,6.76Z"/><path d="M4.19,24.82a4,4,0,0,1,0-5.67l8-8a4,4,0,0,1,5.67,0A3.94,3.94,0,0,1,19,14a4,4,0,0,1-1.17,2.85L15.71,19l1.42,1.42,2.12-2.12a6,6,0,0,0-8.51-8.51l-8,8a6,6,0,0,0,0,8.51A6,6,0,0,0,7,28a6.07,6.07,0,0,0,4.28-1.76L9.86,24.82A4,4,0,0,1,4.19,24.82Z"/></symbol><symbol id="i-trash-can" viewBox="0 0 32 32"><path d="M12 12H14V24H12zM18 12H20V24H18z"/><path d="M4 6V8H6V28a2 2 0 002 2H24a2 2 0 002-2V8h2V6zM8 28V8H24V28zM12 2H20V4H12z"/></symbol><symbol id="i-locked" viewBox="0 0 32 32"><path d="M24,14H22V8A6,6,0,0,0,10,8v6H8a2,2,0,0,0-2,2V28a2,2,0,0,0,2,2H24a2,2,0,0,0,2-2V16A2,2,0,0,0,24,14ZM12,8a4,4,0,0,1,8,0v6H12ZM24,28H8V16H24Z"/></symbol><symbol id="i-copy" viewBox="0 0 32 32"><path d="M28,10V28H10V10H28m0-2H10a2,2,0,0,0-2,2V28a2,2,0,0,0,2,2H28a2,2,0,0,0,2-2V10a2,2,0,0,0-2-2Z"/><path d="M4,18H2V4A2,2,0,0,1,4,2H18V4H4Z"/></symbol><symbol id="i-close" viewBox="0 0 32 32"><path d="M17.4141 16L24 9.4141 22.5859 8 16 14.5859 9.4143 8 8 9.4141 14.5859 16 8 22.5859 9.4143 24 16 17.4141 22.5859 24 24 22.5859 17.4141 16z"/></symbol><symbol id="i-earth" viewBox="0 0 32 32"><path d="M16,2A14,14,0,1,0,30,16,14,14,0,0,0,16,2Zm12,13H22a24.65,24.65,0,0,0-2.4-10.33A12,12,0,0,1,28,15ZM16,28a5.22,5.22,0,0,1-.78-.06A21.81,21.81,0,0,1,12,17H20a21.81,21.81,0,0,1-3.22,10.94A5.22,5.22,0,0,1,16,28Zm-4-13a21.81,21.81,0,0,1,3.22-10.94,5,5,0,0,1,1.56,0A21.81,21.81,0,0,1,20,15Zm.4-10.33A24.65,24.65,0,0,0,10,15H4A12,12,0,0,1,12.4,4.67ZM4,17h6a24.65,24.65,0,0,0,2.4,10.33A12,12,0,0,1,4,17Zm15.6,10.33A24.65,24.65,0,0,0,22,17h6A12,12,0,0,1,19.6,27.33Z"/></symbol><symbol id="i-ruler" viewBox="0 0 32 32"><path d="M29.41,21.67,10.34,2.58a2,2,0,0,0-2.83,0L2.59,7.51a2,2,0,0,0,0,2.82L21.66,29.42a2,2,0,0,0,2.83,0l4.92-4.93A2,2,0,0,0,29.41,21.67ZM23.07,28,4,8.92,8.92,4l3.54,3.54-2.13,2.12L11.74,11l2.13-2.12,4.25,4.24-2.13,2.13,1.42,1.41,2.12-2.12,4.25,4.24-2.13,2.13L23,22.61l2.12-2.13L28,23.07Z"/></symbol><symbol id="i-phone" viewBox="0 0 32 32"><path d="M23,2H9A2,2,0,0,0,7,4V28a2,2,0,0,0,2,2H23a2,2,0,0,0,2-2V4A2,2,0,0,0,23,2ZM9,4H23V6H9ZM9,28V8H23V28Z"/><circle cx="16" cy="25" r="1.5"/></symbol><symbol id="i-data" viewBox="0 0 32 32"><path d="M24,3H8A2,2,0,0,0,6,5V27a2,2,0,0,0,2,2H24a2,2,0,0,0,2-2V5A2,2,0,0,0,24,3Zm0,2v6H8V5Zm0,8v6H8V13ZM8,27V21H24v6Z"/><circle cx="11" cy="8" r="1"/><circle cx="11" cy="16" r="1"/><circle cx="11" cy="24" r="1"/></symbol><symbol id="i-email" viewBox="0 0 32 32"><path d="M28,6H4A2,2,0,0,0,2,8V24a2,2,0,0,0,2,2H28a2,2,0,0,0,2-2V8A2,2,0,0,0,28,6ZM25.8,8,16,14.78,6.2,8ZM4,24V8.91l11.43,7.91a1,1,0,0,0,1.14,0L28,8.91V24Z"/></symbol><symbol id="i-document" viewBox="0 0 32 32"><path d="M25.7,9.3l-7-7A.91.91,0,0,0,18,2H8A2,2,0,0,0,6,4V28a2,2,0,0,0,2,2H24a2,2,0,0,0,2-2V10A.91.91,0,0,0,25.7,9.3ZM18,4.4,23.6,10H18ZM24,28H8V4h8v6a2,2,0,0,0,2,2h6Z"/></symbol><symbol id="i-logout" viewBox="0 0 32 32"><path d="M6,30H18a2,2,0,0,0,2-2V25H18v3H6V4H18V7h2V4a2,2,0,0,0-2-2H6A2,2,0,0,0,4,4V28A2,2,0,0,0,6,30Z"/><path d="M20.59 20.59L24.17 17 10 17 10 15 24.17 15 20.59 11.41 22 10 28 16 22 22 20.59 20.59z"/></symbol><symbol id="i-select" viewBox="0 0 32 32"><path d="M26,4H6A2,2,0,0,0,4,6V26a2,2,0,0,0,2,2H26a2,2,0,0,0,2-2V6A2,2,0,0,0,26,4ZM6,26V6H26V26Z"/><path d="M14 21.5L9 16.54 10.59 15 14 18.35 21.41 11 23 12.58 14 21.5z"/></symbol><symbol id="i-checkmark" viewBox="0 0 32 32"><path d="M13 24L4 15 5.414 13.586 13 21.171 26.586 7.586 28 9 13 24z"/></symbol><symbol id="i-time" viewBox="0 0 32 32"><path d="M16,30A14,14,0,1,1,30,16,14,14,0,0,1,16,30ZM16,4A12,12,0,1,0,28,16,12,12,0,0,0,16,4Z"/><path d="M20.59 22L15 16.41 15 7 17 7 17 15.58 22 20.59 20.59 22z"/></symbol><symbol id="i-share" viewBox="0 0 32 32"><path d="M23,20a5,5,0,0,0-3.89,1.89L11.8,17.32a4.46,4.46,0,0,0,0-2.64l7.31-4.57A5,5,0,1,0,18,7a4.79,4.79,0,0,0,.2,1.32l-7.31,4.57a5,5,0,1,0,0,6.22l7.31,4.57A4.79,4.79,0,0,0,18,25a5,5,0,1,0,5-5ZM23,4a3,3,0,1,1-3,3A3,3,0,0,1,23,4ZM7,19a3,3,0,1,1,3-3A3,3,0,0,1,7,19Zm16,9a3,3,0,1,1,3-3A3,3,0,0,1,23,28Z"/></symbol><symbol id="i-mark" viewBox="0 0 240 240"><circle cx="120.00" cy="26.48" r="26.48" fill="currentColor"/><circle cx="186.13" cy="53.87" r="26.48" fill="currentColor"/><circle cx="213.52" cy="120.00" r="26.48" fill="currentColor"/><circle cx="186.13" cy="186.13" r="26.48" fill="currentColor"/><circle cx="120.00" cy="213.52" r="26.48" fill="currentColor"/><circle cx="53.87" cy="186.13" r="26.48" fill="currentColor"/><circle cx="26.48" cy="120.00" r="26.48" fill="currentColor"/><circle cx="53.87" cy="53.87" r="26.48" fill="currentColor"/><circle cx="120.00" cy="120.00" r="26.48" fill="currentColor"/></symbol><symbol id="i-flash" viewBox="0 0 32 32"><path d="M11.61,29.92a1,1,0,0,1-.6-1.07L12.83,17H8a1,1,0,0,1-1-1.23l3-13A1,1,0,0,1,11,2H21a1,1,0,0,1,.78.37,1,1,0,0,1,.2.85L20.25,11H25a1,1,0,0,1,.9.56,1,1,0,0,1-.11,1l-13,17A1,1,0,0,1,12,30,1.09,1.09,0,0,1,11.61,29.92ZM17.75,13l2-9H11.8L9.26,15h5.91L13.58,25.28,23,13Z"/></symbol><symbol id="i-flash--off" viewBox="0 0 32 32"><path d="M11.13 6.89L11.8 4h8l-2 9H23l-2.49 3.25 1.43 1.43 3.87-5.07a1 1 0 00.11-1A1 1 0 0025 11H20.25L22 3.22a1 1 0 00-.2-.85A1 1 0 0021 2H11a1 1 0 00-1 .77L9.46 5.22zM30 28.59l-9.31-9.31h0l-1.42-1.43h0L10.6 9.19h0L8.93 7.52h0L3.41 2 2 3.41 8.4 9.82 7 15.77A1 1 0 008 17h4.83L11 28.85a1 1 0 00.6 1.07A1.09 1.09 0 0012 30a1 1 0 00.79-.39l6.68-8.73L28.59 30zM9.26 15l.81-3.52L13.59 15zm4.32 10.28L15 16.37 18 19.45z"/></symbol><symbol id="i-printer" viewBox="0 0 32 32"><path d="M28,9H25V3H7V9H4a2,2,0,0,0-2,2V21a2,2,0,0,0,2,2H7v6H25V23h3a2,2,0,0,0,2-2V11A2,2,0,0,0,28,9ZM9,5H23V9H9ZM23,27H9V17H23Zm5-6H25V15H7v6H4V11H28Z"/></symbol><symbol id="i-chevron--right" viewBox="0 0 32 32"><path d="M22 16L12 26 10.6 24.6 19.2 16 10.6 7.4 12 6z"/></symbol><symbol id="i-settings" viewBox="0 0 32 32"><path d="M27,16.76c0-.25,0-.5,0-.76s0-.51,0-.77l1.92-1.68A2,2,0,0,0,29.3,11L26.94,7a2,2,0,0,0-1.73-1,2,2,0,0,0-.64.1l-2.43.82a11.35,11.35,0,0,0-1.31-.75l-.51-2.52a2,2,0,0,0-2-1.61H13.64a2,2,0,0,0-2,1.61l-.51,2.52a11.48,11.48,0,0,0-1.32.75L7.43,6.06A2,2,0,0,0,6.79,6,2,2,0,0,0,5.06,7L2.7,11a2,2,0,0,0,.41,2.51L5,15.24c0,.25,0,.5,0,.76s0,.51,0,.77L3.11,18.45A2,2,0,0,0,2.7,21L5.06,25a2,2,0,0,0,1.73,1,2,2,0,0,0,.64-.1l2.43-.82a11.35,11.35,0,0,0,1.31.75l.51,2.52a2,2,0,0,0,2,1.61h4.72a2,2,0,0,0,2-1.61l.51-2.52a11.48,11.48,0,0,0,1.32-.75l2.42.82a2,2,0,0,0,.64.1,2,2,0,0,0,1.73-1L29.3,21a2,2,0,0,0-.41-2.51ZM25.21,24l-3.43-1.16a8.86,8.86,0,0,1-2.71,1.57L18.36,28H13.64l-.71-3.55a9.36,9.36,0,0,1-2.7-1.57L6.79,24,4.43,20l2.72-2.4a8.9,8.9,0,0,1,0-3.13L4.43,12,6.79,8l3.43,1.16a8.86,8.86,0,0,1,2.71-1.57L13.64,4h4.72l.71,3.55a9.36,9.36,0,0,1,2.7,1.57L25.21,8,27.57,12l-2.72,2.4a8.9,8.9,0,0,1,0,3.13L27.57,20Z"/><path d="M16,22a6,6,0,1,1,6-6A5.94,5.94,0,0,1,16,22Zm0-10a3.91,3.91,0,0,0-4,4,3.91,3.91,0,0,0,4,4,3.91,3.91,0,0,0,4-4A3.91,3.91,0,0,0,16,12Z"/></symbol><symbol id="i-user" viewBox="0 0 32 32"><path d="M16 4a5 5 0 11-5 5 5 5 0 015-5m0-2a7 7 0 107 7A7 7 0 0016 2zM26 30H24V25a5 5 0 00-5-5H13a5 5 0 00-5 5v5H6V25a7 7 0 017-7h6a7 7 0 017 7z"/></symbol></defs></svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="i-camera" viewBox="0 0 32 32"><path d="M29,26H3a1,1,0,0,1-1-1V8A1,1,0,0,1,3,7H9.46l1.71-2.55A1,1,0,0,1,12,4h8a1,1,0,0,1,.83.45L22.54,7H29a1,1,0,0,1,1,1V25A1,1,0,0,1,29,26ZM4,24H28V9H22a1,1,0,0,1-.83-.45L19.46,6H12.54L10.83,8.55A1,1,0,0,1,10,9H4Z"/><path d="M16,22a6,6,0,1,1,6-6A6,6,0,0,1,16,22Zm0-10a4,4,0,1,0,4,4A4,4,0,0,0,16,12Z"/></symbol><symbol id="i-upload" viewBox="0 0 32 32"><path d="M6 18L7.41 19.41 15 11.83 15 30 17 30 17 11.83 24.59 19.41 26 18 16 8 6 18zM6 8V4H26V8h2V4a2 2 0 00-2-2H6A2 2 0 004 4V8z"/></symbol><symbol id="i-image" viewBox="0 0 32 32"><path d="M19,14a3,3,0,1,0-3-3A3,3,0,0,0,19,14Zm0-4a1,1,0,1,1-1,1A1,1,0,0,1,19,10Z"/><path d="M26,4H6A2,2,0,0,0,4,6V26a2,2,0,0,0,2,2H26a2,2,0,0,0,2-2V6A2,2,0,0,0,26,4Zm0,22H6V20l5-5,5.59,5.59a2,2,0,0,0,2.82,0L21,19l5,5Zm0-4.83-3.59-3.59a2,2,0,0,0-2.82,0L18,19.17l-5.59-5.59a2,2,0,0,0-2.82,0L6,17.17V6H26Z"/></symbol><symbol id="i-depth" viewBox="0 0 32 32"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4 28 10.5 16 17 4 10.5Z"/><path d="M4 16.2 16 22.7l12-6.5" opacity=".7"/><path d="M4 21.9 16 28.4l12-6.5" opacity=".45"/></g></symbol><symbol id="i-card" viewBox="0 0 32 32"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="7" width="26" height="18" rx="3"/><path d="M3 12h26M7 20h6"/></g></symbol><symbol id="i-ink" viewBox="0 0 834.4 834.4"><g transform="translate(0,789.70)"><circle cx="417.20" cy="-697.63" r="92.07" fill="currentColor"/><circle cx="647.10" cy="-602.40" r="92.07" fill="currentColor"/><circle cx="742.33" cy="-372.50" r="92.07" fill="currentColor"/><circle cx="647.10" cy="-142.60" r="92.07" fill="currentColor"/><circle cx="417.20" cy="-47.37" r="92.07" fill="currentColor"/><circle cx="187.30" cy="-142.60" r="92.07" fill="currentColor"/><circle cx="92.07" cy="-372.50" r="92.07" fill="currentColor"/><circle cx="187.30" cy="-602.40" r="92.07" fill="currentColor"/><circle cx="417.20" cy="-372.50" r="92.07" fill="currentColor"/></g></symbol><symbol id="i-layers" viewBox="0 0 32 32"><path d="M16,24a.9967.9967,0,0,1-.4741-.12l-13-7L3.4741,15.12,16,21.8643,28.5259,15.12l.9482,1.7607-13,7A.9967.9967,0,0,1,16,24Z"/><path d="M16 30a.9967.9967 0 01-.4741-.12l-13-7L3.4741 21.12 16 27.8643 28.5259 21.12l.9482 1.7607-13 7A.9967.9967 0 0116 30zM16 18a.9967.9967 0 01-.4741-.12l-13-7a1 1 0 010-1.7607l13-7a.9982.9982 0 01.9482 0l13 7a1 1 0 010 1.7607l-13 7A.9967.9967 0 0116 18zM5.1094 10L16 15.8643 26.8906 10 16 4.1358z"/></symbol><symbol id="i-cube" viewBox="0 0 32 32"><path d="M28.5039,8.1362l-12-7a1,1,0,0,0-1.0078,0l-12,7A1,1,0,0,0,3,9V23a1,1,0,0,0,.4961.8638l12,7a1,1,0,0,0,1.0078,0l12-7A1,1,0,0,0,29,23V9A1,1,0,0,0,28.5039,8.1362ZM16,3.1577,26.0156,9,16,14.8423,5.9844,9ZM5,10.7412l10,5.833V28.2588L5,22.4258ZM17,28.2588V16.5742l10-5.833V22.4258Z"/></symbol><symbol id="i-chevron--down" viewBox="0 0 32 32"><path d="M16 22L6 12 7.4 10.6 16 19.2 24.6 10.6 26 12z"/></symbol><symbol id="i-renew" viewBox="0 0 32 32"><path d="M12 10H6.78A11 11 0 0127 16h2A13 13 0 006 7.68V4H4v8h8zM20 22h5.22A11 11 0 015 16H3a13 13 0 0023 8.32V28h2V20H20z"/></symbol><symbol id="i-add" viewBox="0 0 32 32"><path d="M17 15L17 8 15 8 15 15 8 15 8 17 15 17 15 24 17 24 17 17 24 17 24 15z"/></symbol><symbol id="i-arrow--left" viewBox="0 0 32 32"><path d="M14 26L15.41 24.59 7.83 17 28 17 28 15 7.83 15 15.41 7.41 14 6 4 16 14 26z"/></symbol><symbol id="i-compare" viewBox="0 0 32 32"><path d="M28,6H18V4a2,2,0,0,0-2-2H4A2,2,0,0,0,2,4V24a2,2,0,0,0,2,2H14v2a2,2,0,0,0,2,2H28a2,2,0,0,0,2-2V8A2,2,0,0,0,28,6ZM4,15h6.17L7.59,17.59,9,19l5-5L9,9,7.59,10.41,10.17,13H4V4H16V24H4ZM16,28V26a2,2,0,0,0,2-2V8H28v9H21.83l2.58-2.59L23,13l-5,5,5,5,1.41-1.41L21.83,19H28v9Z"/></symbol><symbol id="i-download" viewBox="0 0 32 32"><path d="M26 24v4H6V24H4v4H4a2 2 0 002 2H26a2 2 0 002-2h0V24zM26 14L24.59 12.59 17 20.17 17 2 15 2 15 20.17 7.41 12.59 6 14 16 24 26 14z"/></symbol><symbol id="i-undo" viewBox="0 0 32 32"><path d="M20,10H7.8149l3.5874-3.5859L10,5,4,11,10,17l1.4023-1.4146L7.8179,12H20a6,6,0,0,1,0,12H12v2h8a8,8,0,0,0,0-16Z"/></symbol><symbol id="i-center-to-fit" viewBox="0 0 32 32"><path d="M8 2L2 2 2 8 4 8 4 4 8 4 8 2zM24 2L30 2 30 8 28 8 28 4 24 4 24 2zM8 30L2 30 2 24 4 24 4 28 8 28 8 30zM24 30L30 30 30 24 28 24 28 28 24 28 24 30zM24 24H8a2.0023 2.0023 0 01-2-2V10A2.0023 2.0023 0 018 8H24a2.0023 2.0023 0 012 2V22A2.0023 2.0023 0 0124 24zM8 10V22H24V10z"/></symbol><symbol id="i-crop" viewBox="0 0 32 32"><path d="M25,20H23V9H12V7H23a2,2,0,0,1,2,2Z"/><path d="M9,23V2H7V7H2V9H7V23a2,2,0,0,0,2,2H23v5h2V25h5V23Z"/></symbol><symbol id="i-lasso" viewBox="0 0 32 32"><path d="M20,2H12A9.9842,9.9842,0,0,0,7.0349,20.6553C7.0249,20.7705,7,20.8818,7,21a3.9929,3.9929,0,0,0,2.9106,3.83A4.0049,4.0049,0,0,1,6,28H4v2H6a6.0044,6.0044,0,0,0,5.928-5.12,3.9966,3.9966,0,0,0,2.93-2.88H20A10,10,0,0,0,20,2ZM11,23a2,2,0,1,1,2-2A2.0025,2.0025,0,0,1,11,23Zm9-3H14.8579a3.9841,3.9841,0,0,0-7.15-1.2637A7.99,7.99,0,0,1,12,4h8a8,8,0,0,1,0,16Z"/></symbol><symbol id="i-erase" viewBox="0 0 32 32"><path d="M7 27H30V29H7zM27.38 10.51L19.45 2.59a2 2 0 00-2.83 0l-14 14a2 2 0 000 2.83L7.13 24h9.59L27.38 13.34A2 2 0 0027.38 10.51zM15.89 22H8L4 18l6.31-6.31 7.93 7.92zm3.76-3.76l-7.92-7.93L18 4 26 11.93z"/></symbol><symbol id="i-paint-brush" viewBox="0 0 32 32"><path d="M28.83,23.17,23,17.33V13a1,1,0,0,0-.29-.71l-10-10a1,1,0,0,0-1.42,0l-9,9a1,1,0,0,0,0,1.42l10,10A1,1,0,0,0,13,23h4.34l5.83,5.84a4,4,0,0,0,5.66-5.66ZM6,10.41l2.29,2.3,1.42-1.42L7.41,9,9,7.41l4.29,4.3,1.42-1.42L10.41,6,12,4.41,18.59,11,11,18.59,4.41,12Zm21.41,17a2,2,0,0,1-2.82,0l-6.13-6.12a1.8,1.8,0,0,0-.71-.29H13.41l-1-1L20,12.41l1,1v4.34a1,1,0,0,0,.29.7l6.12,6.14a2,2,0,0,1,0,2.82Z"/></symbol><symbol id="i-pen" viewBox="0 0 32 32"><path d="M27.3069,6.1069,30,3.4141,28.5859,2,25.8931,4.6929,24.8,3.6a1.9328,1.9328,0,0,0-2.8,0L4,21.6V28h6.4l18-18a1.9329,1.9329,0,0,0,0-2.8ZM9.6,26H6V22.4L23.4,5,27,8.6Z"/><path d="M8.136 7.5H18.863999999999997V9.5H8.136z" transform="rotate(-45 13.5 8.5)"/></symbol><symbol id="i-arrows--horizontal" viewBox="0 0 32 32"><path d="M11.41 26.59L7.83 23 28 23 28 21 7.83 21 11.41 17.41 10 16 4 22 10 28 11.41 26.59zM28 10L22 4 20.59 5.41 24.17 9 4 9 4 11 24.17 11 20.59 14.59 22 16 28 10z"/></symbol><symbol id="i-chevron--up" viewBox="0 0 32 32"><path d="M16 10L26 20 24.6 21.4 16 12.8 7.4 21.4 6 20z"/></symbol><symbol id="i-grid" viewBox="0 0 32 32"><path d="M12 4H6A2 2 0 004 6v6a2 2 0 002 2h6a2 2 0 002-2V6A2 2 0 0012 4zm0 8H6V6h6zM26 4H20a2 2 0 00-2 2v6a2 2 0 002 2h6a2 2 0 002-2V6A2 2 0 0026 4zm0 8H20V6h6zM12 18H6a2 2 0 00-2 2v6a2 2 0 002 2h6a2 2 0 002-2V20A2 2 0 0012 18zm0 8H6V20h6zM26 18H20a2 2 0 00-2 2v6a2 2 0 002 2h6a2 2 0 002-2V20A2 2 0 0026 18zm0 8H20V20h6z"/></symbol><symbol id="i-link" viewBox="0 0 32 32"><path d="M29.25,6.76a6,6,0,0,0-8.5,0l1.42,1.42a4,4,0,1,1,5.67,5.67l-8,8a4,4,0,1,1-5.67-5.66l1.41-1.42-1.41-1.42-1.42,1.42a6,6,0,0,0,0,8.5A6,6,0,0,0,17,25a6,6,0,0,0,4.27-1.76l8-8A6,6,0,0,0,29.25,6.76Z"/><path d="M4.19,24.82a4,4,0,0,1,0-5.67l8-8a4,4,0,0,1,5.67,0A3.94,3.94,0,0,1,19,14a4,4,0,0,1-1.17,2.85L15.71,19l1.42,1.42,2.12-2.12a6,6,0,0,0-8.51-8.51l-8,8a6,6,0,0,0,0,8.51A6,6,0,0,0,7,28a6.07,6.07,0,0,0,4.28-1.76L9.86,24.82A4,4,0,0,1,4.19,24.82Z"/></symbol><symbol id="i-trash-can" viewBox="0 0 32 32"><path d="M12 12H14V24H12zM18 12H20V24H18z"/><path d="M4 6V8H6V28a2 2 0 002 2H24a2 2 0 002-2V8h2V6zM8 28V8H24V28zM12 2H20V4H12z"/></symbol><symbol id="i-locked" viewBox="0 0 32 32"><path d="M24,14H22V8A6,6,0,0,0,10,8v6H8a2,2,0,0,0-2,2V28a2,2,0,0,0,2,2H24a2,2,0,0,0,2-2V16A2,2,0,0,0,24,14ZM12,8a4,4,0,0,1,8,0v6H12ZM24,28H8V16H24Z"/></symbol><symbol id="i-copy" viewBox="0 0 32 32"><path d="M28,10V28H10V10H28m0-2H10a2,2,0,0,0-2,2V28a2,2,0,0,0,2,2H28a2,2,0,0,0,2-2V10a2,2,0,0,0-2-2Z"/><path d="M4,18H2V4A2,2,0,0,1,4,2H18V4H4Z"/></symbol><symbol id="i-close" viewBox="0 0 32 32"><path d="M17.4141 16L24 9.4141 22.5859 8 16 14.5859 9.4143 8 8 9.4141 14.5859 16 8 22.5859 9.4143 24 16 17.4141 22.5859 24 24 22.5859 17.4141 16z"/></symbol><symbol id="i-earth" viewBox="0 0 32 32"><path d="M16,2A14,14,0,1,0,30,16,14,14,0,0,0,16,2Zm12,13H22a24.65,24.65,0,0,0-2.4-10.33A12,12,0,0,1,28,15ZM16,28a5.22,5.22,0,0,1-.78-.06A21.81,21.81,0,0,1,12,17H20a21.81,21.81,0,0,1-3.22,10.94A5.22,5.22,0,0,1,16,28Zm-4-13a21.81,21.81,0,0,1,3.22-10.94,5,5,0,0,1,1.56,0A21.81,21.81,0,0,1,20,15Zm.4-10.33A24.65,24.65,0,0,0,10,15H4A12,12,0,0,1,12.4,4.67ZM4,17h6a24.65,24.65,0,0,0,2.4,10.33A12,12,0,0,1,4,17Zm15.6,10.33A24.65,24.65,0,0,0,22,17h6A12,12,0,0,1,19.6,27.33Z"/></symbol><symbol id="i-ruler" viewBox="0 0 32 32"><path d="M29.41,21.67,10.34,2.58a2,2,0,0,0-2.83,0L2.59,7.51a2,2,0,0,0,0,2.82L21.66,29.42a2,2,0,0,0,2.83,0l4.92-4.93A2,2,0,0,0,29.41,21.67ZM23.07,28,4,8.92,8.92,4l3.54,3.54-2.13,2.12L11.74,11l2.13-2.12,4.25,4.24-2.13,2.13,1.42,1.41,2.12-2.12,4.25,4.24-2.13,2.13L23,22.61l2.12-2.13L28,23.07Z"/></symbol><symbol id="i-phone" viewBox="0 0 32 32"><path d="M23,2H9A2,2,0,0,0,7,4V28a2,2,0,0,0,2,2H23a2,2,0,0,0,2-2V4A2,2,0,0,0,23,2ZM9,4H23V6H9ZM9,28V8H23V28Z"/><circle cx="16" cy="25" r="1.5"/></symbol><symbol id="i-data" viewBox="0 0 32 32"><path d="M24,3H8A2,2,0,0,0,6,5V27a2,2,0,0,0,2,2H24a2,2,0,0,0,2-2V5A2,2,0,0,0,24,3Zm0,2v6H8V5Zm0,8v6H8V13ZM8,27V21H24v6Z"/><circle cx="11" cy="8" r="1"/><circle cx="11" cy="16" r="1"/><circle cx="11" cy="24" r="1"/></symbol><symbol id="i-email" viewBox="0 0 32 32"><path d="M28,6H4A2,2,0,0,0,2,8V24a2,2,0,0,0,2,2H28a2,2,0,0,0,2-2V8A2,2,0,0,0,28,6ZM25.8,8,16,14.78,6.2,8ZM4,24V8.91l11.43,7.91a1,1,0,0,0,1.14,0L28,8.91V24Z"/></symbol><symbol id="i-document" viewBox="0 0 32 32"><path d="M25.7,9.3l-7-7A.91.91,0,0,0,18,2H8A2,2,0,0,0,6,4V28a2,2,0,0,0,2,2H24a2,2,0,0,0,2-2V10A.91.91,0,0,0,25.7,9.3ZM18,4.4,23.6,10H18ZM24,28H8V4h8v6a2,2,0,0,0,2,2h6Z"/></symbol><symbol id="i-logout" viewBox="0 0 32 32"><path d="M6,30H18a2,2,0,0,0,2-2V25H18v3H6V4H18V7h2V4a2,2,0,0,0-2-2H6A2,2,0,0,0,4,4V28A2,2,0,0,0,6,30Z"/><path d="M20.59 20.59L24.17 17 10 17 10 15 24.17 15 20.59 11.41 22 10 28 16 22 22 20.59 20.59z"/></symbol><symbol id="i-select" viewBox="0 0 32 32"><path d="M26,4H6A2,2,0,0,0,4,6V26a2,2,0,0,0,2,2H26a2,2,0,0,0,2-2V6A2,2,0,0,0,26,4ZM6,26V6H26V26Z"/><path d="M14 21.5L9 16.54 10.59 15 14 18.35 21.41 11 23 12.58 14 21.5z"/></symbol><symbol id="i-checkmark" viewBox="0 0 32 32"><path d="M13 24L4 15 5.414 13.586 13 21.171 26.586 7.586 28 9 13 24z"/></symbol><symbol id="i-time" viewBox="0 0 32 32"><path d="M16,30A14,14,0,1,1,30,16,14,14,0,0,1,16,30ZM16,4A12,12,0,1,0,28,16,12,12,0,0,0,16,4Z"/><path d="M20.59 22L15 16.41 15 7 17 7 17 15.58 22 20.59 20.59 22z"/></symbol><symbol id="i-share" viewBox="0 0 32 32"><path d="M23,20a5,5,0,0,0-3.89,1.89L11.8,17.32a4.46,4.46,0,0,0,0-2.64l7.31-4.57A5,5,0,1,0,18,7a4.79,4.79,0,0,0,.2,1.32l-7.31,4.57a5,5,0,1,0,0,6.22l7.31,4.57A4.79,4.79,0,0,0,18,25a5,5,0,1,0,5-5ZM23,4a3,3,0,1,1-3,3A3,3,0,0,1,23,4ZM7,19a3,3,0,1,1,3-3A3,3,0,0,1,7,19Zm16,9a3,3,0,1,1,3-3A3,3,0,0,1,23,28Z"/></symbol><symbol id="i-mark" viewBox="0 0 240 240"><circle cx="120.00" cy="26.48" r="26.48" fill="currentColor"/><circle cx="186.13" cy="53.87" r="26.48" fill="currentColor"/><circle cx="213.52" cy="120.00" r="26.48" fill="currentColor"/><circle cx="186.13" cy="186.13" r="26.48" fill="currentColor"/><circle cx="120.00" cy="213.52" r="26.48" fill="currentColor"/><circle cx="53.87" cy="186.13" r="26.48" fill="currentColor"/><circle cx="26.48" cy="120.00" r="26.48" fill="currentColor"/><circle cx="53.87" cy="53.87" r="26.48" fill="currentColor"/><circle cx="120.00" cy="120.00" r="26.48" fill="currentColor"/></symbol><symbol id="i-flash" viewBox="0 0 32 32"><path d="M11.61,29.92a1,1,0,0,1-.6-1.07L12.83,17H8a1,1,0,0,1-1-1.23l3-13A1,1,0,0,1,11,2H21a1,1,0,0,1,.78.37,1,1,0,0,1,.2.85L20.25,11H25a1,1,0,0,1,.9.56,1,1,0,0,1-.11,1l-13,17A1,1,0,0,1,12,30,1.09,1.09,0,0,1,11.61,29.92ZM17.75,13l2-9H11.8L9.26,15h5.91L13.58,25.28,23,13Z"/></symbol><symbol id="i-flash--off" viewBox="0 0 32 32"><path d="M11.13 6.89L11.8 4h8l-2 9H23l-2.49 3.25 1.43 1.43 3.87-5.07a1 1 0 00.11-1A1 1 0 0025 11H20.25L22 3.22a1 1 0 00-.2-.85A1 1 0 0021 2H11a1 1 0 00-1 .77L9.46 5.22zM30 28.59l-9.31-9.31h0l-1.42-1.43h0L10.6 9.19h0L8.93 7.52h0L3.41 2 2 3.41 8.4 9.82 7 15.77A1 1 0 008 17h4.83L11 28.85a1 1 0 00.6 1.07A1.09 1.09 0 0012 30a1 1 0 00.79-.39l6.68-8.73L28.59 30zM9.26 15l.81-3.52L13.59 15zm4.32 10.28L15 16.37 18 19.45z"/></symbol><symbol id="i-printer" viewBox="0 0 32 32"><path d="M28,9H25V3H7V9H4a2,2,0,0,0-2,2V21a2,2,0,0,0,2,2H7v6H25V23h3a2,2,0,0,0,2-2V11A2,2,0,0,0,28,9ZM9,5H23V9H9ZM23,27H9V17H23Zm5-6H25V15H7v6H4V11H28Z"/></symbol><symbol id="i-chevron--right" viewBox="0 0 32 32"><path d="M22 16L12 26 10.6 24.6 19.2 16 10.6 7.4 12 6z"/></symbol><symbol id="i-settings" viewBox="0 0 32 32"><path d="M27,16.76c0-.25,0-.5,0-.76s0-.51,0-.77l1.92-1.68A2,2,0,0,0,29.3,11L26.94,7a2,2,0,0,0-1.73-1,2,2,0,0,0-.64.1l-2.43.82a11.35,11.35,0,0,0-1.31-.75l-.51-2.52a2,2,0,0,0-2-1.61H13.64a2,2,0,0,0-2,1.61l-.51,2.52a11.48,11.48,0,0,0-1.32.75L7.43,6.06A2,2,0,0,0,6.79,6,2,2,0,0,0,5.06,7L2.7,11a2,2,0,0,0,.41,2.51L5,15.24c0,.25,0,.5,0,.76s0,.51,0,.77L3.11,18.45A2,2,0,0,0,2.7,21L5.06,25a2,2,0,0,0,1.73,1,2,2,0,0,0,.64-.1l2.43-.82a11.35,11.35,0,0,0,1.31.75l.51,2.52a2,2,0,0,0,2,1.61h4.72a2,2,0,0,0,2-1.61l.51-2.52a11.48,11.48,0,0,0,1.32-.75l2.42.82a2,2,0,0,0,.64.1,2,2,0,0,0,1.73-1L29.3,21a2,2,0,0,0-.41-2.51ZM25.21,24l-3.43-1.16a8.86,8.86,0,0,1-2.71,1.57L18.36,28H13.64l-.71-3.55a9.36,9.36,0,0,1-2.7-1.57L6.79,24,4.43,20l2.72-2.4a8.9,8.9,0,0,1,0-3.13L4.43,12,6.79,8l3.43,1.16a8.86,8.86,0,0,1,2.71-1.57L13.64,4h4.72l.71,3.55a9.36,9.36,0,0,1,2.7,1.57L25.21,8,27.57,12l-2.72,2.4a8.9,8.9,0,0,1,0,3.13L27.57,20Z"/><path d="M16,22a6,6,0,1,1,6-6A5.94,5.94,0,0,1,16,22Zm0-10a3.91,3.91,0,0,0-4,4,3.91,3.91,0,0,0,4,4,3.91,3.91,0,0,0,4-4A3.91,3.91,0,0,0,16,12Z"/></symbol><symbol id="i-user" viewBox="0 0 32 32"><path d="M16 4a5 5 0 11-5 5 5 5 0 015-5m0-2a7 7 0 107 7A7 7 0 0016 2zM26 30H24V25a5 5 0 00-5-5H13a5 5 0 00-5 5v5H6V25a7 7 0 017-7h6a7 7 0 017 7z"/></symbol></defs></svg>
 <div class="aura" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 <div class="shell" data-tab="studio">
   <header class="top">
@@ -1211,20 +1220,19 @@
       <!-- Kopf: zurück, Titel des Schritts, Fortschritt, schließen -->
       <div class="cut-head">
         <button class="ib-dark" id="cutBack" aria-label="Zurück"><svg class="ic" aria-hidden="true"><use href="#i-arrow--left"/></svg></button>
-        <div class="cut-titles"><div class="cut-title" id="cutTitle">Freistellen</div><div class="cut-steps" id="cutSteps"><i></i><i></i><i></i></div></div>
+        <div class="cut-titles"><div class="cut-title" id="cutTitle">Motiv wählen</div><div class="cut-steps" id="cutSteps"><i></i><i></i></div></div>
         <button class="ib-dark" id="cutClose" aria-label="Schließen"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
       </div>
       <div class="cutstage" id="cutStage">
         <canvas id="cutCanvas"></canvas>
         <div class="cut-busy" id="cutBusy" hidden><span>Hintergrund wird entfernt …</span></div>
+        <div class="cut-legend" id="cutLegend" hidden><span><i class="k"></i>Bleibt</span><span><i class="x"></i>Wird entfernt</span></div>
                 <div class="status" data-s="ok"><span class="dot"></span><span id="cutHint">Tattoo umfahren</span></div>
         <div class="cuttools">
           <button class="btn icon" id="cutUndo" title="Rückgängig" aria-label="Rückgängig"><svg class="ic" aria-hidden="true"><use href="#i-undo"/></svg></button>
           <button class="btn icon" id="cutFit" title="Einpassen" aria-label="Einpassen"><svg class="ic" aria-hidden="true"><use href="#i-center-to-fit"/></svg></button>
         </div>
       </div>
-      <!-- Schritt 1: Vorher/Nachher vergleichen -->
-      <div class="seg cut-ba" id="cutBA" role="group" aria-label="Vergleich"><button data-ba="0" aria-pressed="false">Vorher</button><button data-ba="1" aria-pressed="true">Nachher</button></div>
       <!-- Hintergrund: zwei Bilder statt Schalter, damit man sieht, was passiert -->
       <button class="sw cut-bg" id="cutBg" role="switch" aria-checked="true"><span class="t">Hintergrund entfernen<small>Papier oder Haut um das Motiv wird durchsichtig</small></span><span class="track"></span></button>
       <!-- Stil: jede Option zeigt sofort, wie das Motiv damit aussieht -->
@@ -1239,13 +1247,13 @@
       <div class="panel">
         <div class="group">
           <div class="seg" id="cutTools">
-            <button data-tool="tap" aria-pressed="true"><svg class="ic" aria-hidden="true"><use href="#i-select"/></svg>Antippen</button>
+            <button data-tool="crop" aria-pressed="true"><svg class="ic" aria-hidden="true"><use href="#i-crop"/></svg>Zuschneiden</button>
+            <button data-tool="lasso" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-lasso"/></svg>Lasso</button>
             <button data-tool="erase" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-erase"/></svg>Radieren</button>
-            <button data-tool="paint" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-paint-brush"/></svg>Wiederherstellen</button>
+            <button data-tool="paint" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-paint-brush"/></svg>Zurückholen</button>
           </div>
           <button class="btn soft icon cut-undo" id="cutUndo2" title="Rückgängig" aria-label="Rückgängig" disabled><svg class="ic" aria-hidden="true"><use href="#i-undo"/></svg></button>
           <div class="adj brush" id="cutSizeWrap" data-min="3" data-max="100" data-def="28" hidden><span>Pinsel</span><button class="adj-v" tabindex="-1">28</button><input type="range" min="3" max="100" value="28" aria-label="Pinselgröße"></div>
-          <button class="sw pmode" id="cutProtect" role="switch" aria-checked="true" hidden><span class="t">Nur Hintergrund<small>Linien und Farbe bleiben stehen</small></span><span class="track"></span></button>
         </div>
         <p class="cut-note" id="cutNote"></p>
         <div class="group end">
@@ -2433,13 +2441,13 @@ $("#motifInput").onchange = e => { e.target.files[0] && loadMotif(e.target.files
 // shows the ink without paper or skin. Zoom: pinch, ctrl/trackpad pinch or mouse wheel; pan: two
 // fingers or trackpad scroll.
 const cutC = $("#cutCanvas"), cutG = cutC.getContext("2d"), cutStage = $("#cutStage");
-const CUT = { img: null, ink: null, mask: null, hasMask: false, comp: null, dirty: true, bg: true, opaque: true, tool: "lasso",
-  size: 28, protectOn: true, zoom: 1, px: 0, py: 0, fit: 1, hist: [], path: null, drawing: false, last: null, hover: null, raf: 0, ptrs: new Map(), pinch: null };
-const HINT = { lasso: "Lasso: ums Motiv fahren", tap: "Teil antippen: weg oder zurück", erase: "Radieren: rot = wird entfernt", paint: "Wiederherstellen: über Rotes malen" };
+const CUT = { img: null, ink: null, mask: null, hasMask: false, comp: null, dirty: true, bg: true, opaque: true, tool: "crop", crop: null,
+  size: 28, zoom: 1, px: 0, py: 0, fit: 1, hist: [], path: null, drawing: false, last: null, hover: null, raf: 0, ptrs: new Map(), pinch: null };
+const HINT = { crop: "Ecken ziehen: Ausschnitt wählen", lasso: "Ums Motiv fahren", erase: "Wischen: wird rot = wird entfernt", paint: "Über Rotes malen: kommt zurück" };
 const TOOL_NOTE = {
-  tap: "<b>Antippen</b> Tippe auf einen Teil, der nicht zum Motiv gehört, etwa ein Datum, einen Fleck oder eine Notiz. Er wird rot und verschwindet. Nochmal tippen holt ihn zurück.",
-  lasso: "<b>Lasso</b> Mit dem Finger einmal ums Motiv fahren. Alles innerhalb bleibt, der Rest wird ausgeblendet.",
-  erase: "<b>Entfernen</b> Über alles wischen, was nicht zum Motiv gehört. Entferntes wird rot. Mit <b>Nur Hintergrund</b> bleiben Linien und Farbe stehen, auch wenn du drüberwischst, nur Papier und Hintergrund gehen weg. Ausgeschaltet wird alles unter dem Pinsel entfernt.",
+  crop: "<b>Zuschneiden</b> Zieh an den Ecken oder Kanten des Rahmens, bis nur noch das Motiv drin ist. Alles außerhalb wird rot und fällt weg.",
+  lasso: "<b>Lasso</b> Mit dem Finger einmal ums Motiv fahren. Alles innerhalb bleibt, alles außerhalb wird rot und fällt weg.",
+  erase: "<b>Radieren</b> Über alles wischen, was nicht zum Motiv gehört, etwa ein Datum oder einen Fleck. Was du wegwischst, wird rot.",
   paint: "<b>Zurückholen</b> Über rote Stellen malen, die doch zum Motiv gehören. Sie werden wieder normal." };
 const canvasOf = (w, h) => Object.assign(document.createElement("canvas"), { width: w, height: h });
 function loadMotif(file) {
@@ -2451,21 +2459,20 @@ function loadMotif(file) {
 function openCut(c, opts = {}) {
   Object.assign(CUT, { img: c, ink: null, mask: canvasOf(c.width, c.height), comp: canvasOf(c.width, c.height), hasMask: false, dirty: true,
     opaque: isOpaque(c), hist: [], path: null, drawing: false, zoom: 1, px: 0, py: 0, ptrs: new Map(), pinch: null,
-    look: "color", shade: true, lookKey: "", lookCanvas: null, paper: null, onDone: opts.onDone || null });
+    look: "color", shade: true, lookKey: "", lookCanvas: null, paper: null, onDone: opts.onDone || null, crop: { x0: 0, y0: 0, x1: c.width, y1: c.height }, drag: null });
   setStyle("orig");
   $("#cutOk").textContent = opts.okLabel || "Übernehmen";
   if (opts.restore) { // gespeichertes Flash bearbeiten: Auswahl, Stil und Hintergrund wie beim letzten Mal
     const R = opts.restore; if (R.bg !== undefined) CUT.bg = R.bg;
     if (R.mask) { CUT.mask.getContext("2d").drawImage(R.mask, 0, 0, c.width, c.height); CUT.hasMask = true; }
     if (R.style) setStyle(R.style);
-    $("#cutHint").textContent = "Auswahl anpassen: Lasso, Radierer, Pinsel";
   }
   cutC.width = c.width; cutC.height = c.height;
   $("#cutBg").hidden = !CUT.opaque; setBg(CUT.bg);
   CUT.quick = false; $("#cut").classList.remove("quick"); showAdj();
   lookThumbs(); undoState();
   $("#cut").hidden = false; CUT.okLabel = opts.okLabel || "Übernehmen"; CUT.parts = null; fitCut();
-  CUT.minStep = opts.restore || !CUT.opaque ? 2 : 1; cutStep(CUT.minStep);
+  CUT.minStep = 1; setTool("crop"); cutStep(1);
   cancelAnimationFrame(CUT.raf);
   const loop = t => { if ($("#cut").hidden) return; drawCut(t); CUT.raf = requestAnimationFrame(loop); };
   CUT.raf = requestAnimationFrame(loop);
@@ -2476,14 +2483,10 @@ const trace = (g, P, dx = 0, dy = 0) => { g.moveTo(P[0].x - dx, P[0].y - dy); fo
 function setTool(t) {
   CUT.tool = t; document.querySelectorAll("#cutTools button").forEach(b => b.setAttribute("aria-pressed", b.dataset.tool === t));
   const brushy = t === "erase" || t === "paint";
-  $("#cutSizeWrap").hidden = !brushy; $("#cutProtect").hidden = t !== "erase"; $("#cutHint").textContent = HINT[t];
+  $("#cutSizeWrap").hidden = !brushy; $("#cutHint").textContent = HINT[t]; CUT.dirty = true;
   $("#cutNote").innerHTML = TOOL_NOTE[t] + (brushy ? " Pinselgröße über den Regler, zoomen mit zwei Fingern." : "");
-  cutC.style.cursor = t === "lasso" ? "crosshair" : t === "tap" ? "pointer" : "none";
+  cutC.style.cursor = t === "lasso" || t === "crop" ? "crosshair" : "none";
 }
-// Was „Entfernen“ wegnimmt: an = nur Hintergrund (Linien und Farbe bleiben stehen), aus = alles unter dem Pinsel
-function setProtect(on) { CUT.protectOn = on; $("#cutProtect").setAttribute("aria-checked", on);
-  $("#cutHint").textContent = on ? "Nur Hintergrund: Linien bleiben stehen" : "Alles unter dem Pinsel wird entfernt"; }
-$("#cutProtect").onclick = () => setProtect(!CUT.protectOn);
 document.querySelectorAll("#cutTools button").forEach(b => b.onclick = () => setTool(b.dataset.tool));
 // Pinselgröße als Regler-Zeile (wie die Tinten-Regler): waagerecht ziehen, Kreis erscheint dabei in der Bildmitte
 {
@@ -2498,17 +2501,6 @@ document.querySelectorAll("#cutTools button").forEach(b => b.onclick = () => set
 }
 // Pinselgröße bleibt auf dem Bildschirm gleich, egal wie weit man hineinzoomt (Regler 3–100 → ca. 10–100 px)
 const brushPx = () => (8 + CUT.size * .92) / (CUT.fit * CUT.zoom);
-// "Linien schützen": beim Entfernen bleiben Linien und Farbe stehen, nur Papier/Hintergrund geht weg.
-// Schutzmaske = Deckkraft der Tinte (aus "Hintergrund entfernen") verstärkt; bei PNGs mit Transparenz das Motiv selbst.
-function protectMask() {
-  const src = inkOf(), W = CUT.mask.width, H = CUT.mask.height;
-  if (CUT.protect && CUT.protectSrc === src && CUT.protect.width === W) return CUT.protect;
-  const c = canvasOf(W, H), g = c.getContext("2d"); g.drawImage(src, 0, 0, W, H);
-  g.globalCompositeOperation = "source-in"; g.fillStyle = "#fff"; g.fillRect(0, 0, W, H); g.globalCompositeOperation = "source-over";
-  for (let i = 0; i < 3; i++) g.drawImage(c, 0, 0); // schwache Tinte zählt schon als Linie
-  CUT.protectSrc = src; return (CUT.protect = c);
-}
-
 // view transform: the canvas is fitted into the stage, then zoomed and panned with CSS
 function fitCut() {
   const W = cutStage.clientWidth, H = cutStage.clientHeight, c = CUT.img;
@@ -2536,6 +2528,7 @@ function paperColor(img) { // Farbe des Hintergrunds: Median der Randpixel
   px.sort((a, b) => a[3] - b[3]); const m = px[px.length >> 1]; return `rgb(${m[0]},${m[1]},${m[2]})`;
 }
 function source() {
+  if (CUT.step === 1) return CUT.img; // Schritt 1: Motiv wählen, am unveränderten Bild
   const removeBg = CUT.bg && CUT.opaque;
   if (isPlain(CUT.adj)) return removeBg ? inkOf() : CUT.img;
   const key = (removeBg ? "ink" : "paper") + adjKey(CUT.adj);
@@ -2612,21 +2605,25 @@ function applyAdj(src, A) {
 function lookThumbs() {} // früher: Vorschaubilder der Stile
 function drawCut() {
   const c = CUT.img, g = cutG, W = c.width, H = c.height;
+  const active = cutActive();
   if (CUT.dirty) { // result preview: (ink on paper | image) inside the mask
+    const M = active ? effMask() : null;
     const cg = CUT.comp.getContext("2d"); cg.globalCompositeOperation = "source-over"; cg.clearRect(0, 0, W, H);
     cg.drawImage(source(), 0, 0);
-    if (CUT.hasMask) { cg.globalCompositeOperation = "destination-in"; cg.drawImage(CUT.mask, 0, 0); }
-    // Rot-Ebene: alles, was entfernt ist (Maske leer), leicht rot eingefärbt
-    if (CUT.hasMask) { const rc = CUT.red && CUT.red.width === W && CUT.red.height === H ? CUT.red : (CUT.red = canvasOf(W, H)), rg = rc.getContext("2d");
+    if (M) { cg.globalCompositeOperation = "destination-in"; cg.drawImage(M, 0, 0); }
+    // Rot-Ebene: alles, was entfernt ist (Maske leer)
+    if (M) { const rc = CUT.red && CUT.red.width === W && CUT.red.height === H ? CUT.red : (CUT.red = canvasOf(W, H)), rg = rc.getContext("2d");
       rg.globalCompositeOperation = "copy"; rg.fillStyle = "rgb(219,26,29)"; rg.fillRect(0, 0, W, H);
-      rg.globalCompositeOperation = "destination-out"; rg.drawImage(CUT.mask, 0, 0); rg.globalCompositeOperation = "source-over"; }
+      rg.globalCompositeOperation = "destination-out"; rg.drawImage(M, 0, 0); rg.globalCompositeOperation = "source-over"; }
+    $("#cutLegend").hidden = !active;
     CUT.dirty = false;
   }
   g.clearRect(0, 0, W, H);
   // Behaltenes erscheint normal, Entferntes blass mit rotem Schleier: beim Wischen zieht man eine rote Spur hinter
   // sich her und sieht jederzeit, was weg ist (und wo man mit „Zurückholen“ etwas zurückholen kann).
   const lassoing = CUT.drawing && CUT.tool === "lasso" && CUT.path?.length > 2;
-  if (CUT.hasMask && !lassoing) { g.save(); g.globalAlpha = .45; g.drawImage(source(), 0, 0); if (CUT.red) { g.globalAlpha = .38; g.drawImage(CUT.red, 0, 0); } g.restore(); }
+  // Entferntes: Bild nur schwach, darüber deutlich rot. Im Schritt „Bearbeiten“ ist Entferntes einfach weg.
+  if (active && !lassoing && CUT.step === 1) { g.save(); g.globalAlpha = .35; g.drawImage(source(), 0, 0); if (CUT.red) { g.globalAlpha = .55; g.drawImage(CUT.red, 0, 0); } g.restore(); }
   if (lassoing) { // beim Umfahren: die Fläche innen hell, außen dunkel – so sieht man schon vorher, was ausgewählt wird
     g.save(); g.beginPath(); g.rect(0, 0, W, H); trace(g, CUT.path); g.closePath(); g.fillStyle = "rgba(10,10,10,.6)"; g.fill("evenodd");
     g.beginPath(); trace(g, CUT.path); g.closePath(); g.fillStyle = "rgba(255,255,255,.4)"; g.fill(); g.restore();
@@ -2640,12 +2637,53 @@ function drawCut() {
   // Pinsel/Radierer: Kreis in der gewählten Größe – unter dem Finger beim Malen, und in der Bildmitte beim
   // Verstellen der Größe. Radierer leicht rot gefüllt (nimmt weg), Pinsel leicht hell (holt zurück).
   const sizing = performance.now() - (CUT.sizeAt || 0) < 900;
-  const ringAt = CUT.tool === "lasso" ? null : (CUT.hover && (CUT.drawing || !CUT.touch)) ? CUT.hover : sizing ? cutCenter() : null;
+  if (CUT.step === 1 && CUT.tool === "crop") drawCropFrame(g, lw);
+  const ringAt = CUT.step !== 1 || CUT.tool === "lasso" || CUT.tool === "crop" ? null : (CUT.hover && (CUT.drawing || !CUT.touch)) ? CUT.hover : sizing ? cutCenter() : null;
   if (ringAt) {
     g.save(); g.beginPath(); g.arc(ringAt.x, ringAt.y, brushPx() / 2, 0, 7);
-    g.fillStyle = CUT.tool === "erase" ? "rgba(219,26,29,.16)" : "rgba(255,255,255,.2)"; g.fill();
-    g.lineWidth = lw * 3.5; g.strokeStyle = "rgba(0,0,0,.55)"; g.stroke(); g.lineWidth = lw * 1.8; g.strokeStyle = "#fff"; g.stroke(); g.restore();
+    const er = CUT.tool === "erase", rr = brushPx() / 2;
+    g.fillStyle = er ? "rgba(219,26,29,.22)" : "rgba(60,200,110,.22)"; g.fill();
+    g.lineWidth = lw * 3.5; g.strokeStyle = "rgba(0,0,0,.55)"; g.stroke(); g.lineWidth = lw * 1.8; g.strokeStyle = er ? "#ff5a5d" : "#4ade80"; g.stroke();
+    // Zeichen in der Mitte: − nimmt weg, + holt zurück
+    const k = Math.min(rr * .35, 9 / (CUT.fit * CUT.zoom)); g.beginPath(); g.moveTo(ringAt.x - k, ringAt.y); g.lineTo(ringAt.x + k, ringAt.y);
+    if (!er) { g.moveTo(ringAt.x, ringAt.y - k); g.lineTo(ringAt.x, ringAt.y + k); } g.lineWidth = lw * 2; g.strokeStyle = "#fff"; g.stroke(); g.restore();
   }
+}
+// Zuschnitt: Rechteck im Bild; zusammen mit der Auswahl (Lasso/Radieren) ergibt es, was bleibt
+const cropped = () => { const C = CUT.crop; return !!C && (C.x0 > 0 || C.y0 > 0 || C.x1 < CUT.img.width || C.y1 < CUT.img.height); };
+const cutActive = () => CUT.hasMask || cropped();
+function effMask() {
+  const W = CUT.mask.width, H = CUT.mask.height, e = CUT.eff && CUT.eff.width === W && CUT.eff.height === H ? CUT.eff : (CUT.eff = canvasOf(W, H)), g = e.getContext("2d"), C = CUT.crop;
+  g.globalCompositeOperation = "copy"; g.clearRect(0, 0, W, H); g.fillStyle = "#fff"; g.fillRect(C.x0, C.y0, C.x1 - C.x0, C.y1 - C.y0);
+  if (CUT.hasMask) { g.globalCompositeOperation = "destination-in"; g.drawImage(CUT.mask, 0, 0); }
+  g.globalCompositeOperation = "source-over"; return e;
+}
+function drawCropFrame(g, lw) {
+  const C = CUT.crop, w = C.x1 - C.x0, h = C.y1 - C.y0, L = Math.min(22 / (CUT.fit * CUT.zoom), w / 3, h / 3);
+  // dunkler Schatten unter weißen Linien: auf hellem Papier und dunklen Fotos gleich gut sichtbar
+  const line = (wd, col) => { g.lineWidth = wd; g.strokeStyle = col; g.stroke(); };
+  g.save(); g.beginPath(); g.rect(C.x0, C.y0, w, h); line(lw * 4, "rgba(0,0,0,.35)"); line(lw * 1.8, "#fff");
+  g.beginPath(); for (const f of [1 / 3, 2 / 3]) { g.moveTo(C.x0 + w * f, C.y0); g.lineTo(C.x0 + w * f, C.y1); g.moveTo(C.x0, C.y0 + h * f); g.lineTo(C.x1, C.y0 + h * f); } // Drittel-Linien
+  line(lw * 2.5, "rgba(0,0,0,.12)"); line(lw, "rgba(255,255,255,.7)");
+  const i = lw * 3; g.lineCap = "round"; g.lineJoin = "round"; g.beginPath(); // Ecken-Griffe, etwas nach innen, damit sie am Bildrand nicht abgeschnitten sind
+  for (const [x, y, dx, dy] of [[C.x0 + i, C.y0 + i, 1, 1], [C.x1 - i, C.y0 + i, -1, 1], [C.x0 + i, C.y1 - i, 1, -1], [C.x1 - i, C.y1 - i, -1, -1]]) { g.moveTo(x, y + dy * L); g.lineTo(x, y); g.lineTo(x + dx * L, y); }
+  line(lw * 8, "rgba(0,0,0,.35)"); line(lw * 5, "#fff"); g.restore();
+}
+function cropHit(p) { // welcher Teil des Rahmens liegt unter dem Finger
+  const C = CUT.crop, t = 26 / (CUT.fit * CUT.zoom), nx = Math.abs(p.x - C.x0) < t, fx = Math.abs(p.x - C.x1) < t, ny = Math.abs(p.y - C.y0) < t, fy = Math.abs(p.y - C.y1) < t;
+  const inX = p.x > C.x0 - t && p.x < C.x1 + t, inY = p.y > C.y0 - t && p.y < C.y1 + t;
+  const h = (ny && inX ? "n" : fy && inX ? "s" : "") + (nx && inY ? "w" : fx && inY ? "e" : "");
+  return h || (p.x > C.x0 && p.x < C.x1 && p.y > C.y0 && p.y < C.y1 ? "move" : "new");
+}
+function cropDrag(p) {
+  const D = CUT.drag, C = { ...D.c }, W = CUT.img.width, H = CUT.img.height, min = 24 / (CUT.fit * CUT.zoom), dx = p.x - D.p.x, dy = p.y - D.p.y;
+  if (D.h === "move") { const w = C.x1 - C.x0, h = C.y1 - C.y0; C.x0 = clamp(C.x0 + dx, 0, W - w); C.y0 = clamp(C.y0 + dy, 0, H - h); C.x1 = C.x0 + w; C.y1 = C.y0 + h; }
+  else if (D.h === "new") { C.x0 = clamp(Math.min(D.p.x, p.x), 0, W); C.x1 = clamp(Math.max(D.p.x, p.x), 0, W); C.y0 = clamp(Math.min(D.p.y, p.y), 0, H); C.y1 = clamp(Math.max(D.p.y, p.y), 0, H); }
+  else {
+    if (D.h.includes("w")) C.x0 = clamp(C.x0 + dx, 0, C.x1 - min); if (D.h.includes("e")) C.x1 = clamp(C.x1 + dx, C.x0 + min, W);
+    if (D.h.includes("n")) C.y0 = clamp(C.y0 + dy, 0, C.y1 - min); if (D.h.includes("s")) C.y1 = clamp(C.y1 + dy, C.y0 + min, H);
+  }
+  CUT.crop = C; CUT.dirty = true;
 }
 // Leuchtend grüner Umriss um die Auswahl, damit sofort klar ist, was als Motiv gilt (auf kleinerer Kopie gerechnet)
 function makeOutline() {
@@ -2663,12 +2701,12 @@ function makeOutline() {
 function cutCenter() { const r = cutStage.getBoundingClientRect(); return cutPt({ clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }); }
 function snapshot() {
   const s = canvasOf(CUT.mask.width, CUT.mask.height); s.getContext("2d").drawImage(CUT.mask, 0, 0);
-  CUT.hist.push({ mask: s, has: CUT.hasMask }); if (CUT.hist.length > 20) CUT.hist.shift(); undoState();
+  CUT.hist.push({ mask: s, has: CUT.hasMask, crop: { ...CUT.crop } }); if (CUT.hist.length > 20) CUT.hist.shift(); undoState();
 }
 function undo() {
   const h = CUT.hist.pop(); if (!h) return;
   const mg = CUT.mask.getContext("2d"); mg.globalCompositeOperation = "copy"; mg.drawImage(h.mask, 0, 0); mg.globalCompositeOperation = "source-over";
-  CUT.hasMask = h.has; CUT.dirty = true; undoState();
+  CUT.hasMask = h.has; if (h.crop) CUT.crop = h.crop; CUT.dirty = true; undoState();
 }
 $("#cutUndo").onclick = $("#cutUndo2").onclick = undo;
 const undoState = () => { const none = !CUT.hist.length; $("#cutUndo").disabled = $("#cutUndo2").disabled = none; };
@@ -2688,7 +2726,6 @@ function brushTo(p) {
   }
   const erase = CUT.tool === "erase";
   // nur der kleine Bereich um den Strich wird verrechnet (flüssig auch bei großen Bildern auf dem Handy)
-  if (erase && CUT.protectOn) { sg.globalCompositeOperation = "destination-out"; sg.drawImage(protectMask(), x0, y0, bw, bh, x0, y0, bw, bh); sg.globalCompositeOperation = "source-over"; }
   const mg = CUT.mask.getContext("2d"); mg.globalCompositeOperation = erase ? "destination-out" : "source-over"; mg.drawImage(st, x0, y0, bw, bh, x0, y0, bw, bh); mg.globalCompositeOperation = "source-over";
   CUT.last = p; CUT.dirty = true;
 }
@@ -2702,11 +2739,11 @@ cutC.addEventListener("pointerdown", e => {
   CUT.client = { x: e.clientX, y: e.clientY }; CUT.touch = e.pointerType !== "mouse";
   CUT.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (CUT.ptrs.size >= 2) { // second finger: this is a zoom/pan, drop the stroke the first finger began
-    if (CUT.drawing && CUT.tool !== "lasso" && CUT.tool !== "tap") undo(); CUT.tapAt = null;
+    if ((CUT.drawing && CUT.tool !== "lasso") || CUT.drag) undo(); CUT.drag = null;
     CUT.drawing = false; CUT.path = null; startPinchCut(); return;
   }
   const p = cutPt(e);
-  if (CUT.tool === "tap") { CUT.tapAt = { x: e.clientX, y: e.clientY, p }; return; } // Antippen: erst beim Loslassen
+  if (CUT.tool === "crop") { snapshot(); CUT.drag = { h: cropHit(p), p, c: { ...CUT.crop } }; return; }
   CUT.drawing = true;
   if (CUT.tool === "lasso") { CUT.path = [p]; return; }
   snapshot();
@@ -2721,6 +2758,7 @@ cutC.addEventListener("pointermove", e => {
     CUT.zoom = P.zoom; CUT.px = P.px; CUT.py = P.py; zoomAt(d / P.d, P.mx, P.my);
     CUT.px += (a.x + b.x) / 2 - P.mx; CUT.py += (a.y + b.y) / 2 - P.my; applyCut(); return;
   }
+  if (CUT.drag) { cropDrag(p); return; }
   if (!CUT.drawing) return;
   if (CUT.tool === "lasso") { const q = CUT.path[CUT.path.length - 1]; if (Math.hypot(p.x - q.x, p.y - q.y) > 1.5 / (CUT.fit * CUT.zoom)) CUT.path.push(p); }
   else brushTo(p);
@@ -2728,8 +2766,9 @@ cutC.addEventListener("pointermove", e => {
 cutC.addEventListener("pointerleave", () => { CUT.hover = null; });
 ["pointerup", "pointercancel"].forEach(ev => cutC.addEventListener(ev, e => {
   CUT.ptrs.delete(e.pointerId);
-  if (CUT.pinch) { if (CUT.ptrs.size < 2) CUT.pinch = null; CUT.tapAt = null; return; }
-  if (CUT.tool === "tap" && CUT.tapAt) { const t = CUT.tapAt; CUT.tapAt = null; if (e.type === "pointerup" && Math.hypot(e.clientX - t.x, e.clientY - t.y) < 10) tapPart(t.p); return; }
+  if (CUT.pinch) { if (CUT.ptrs.size < 2) CUT.pinch = null; return; }
+  if (CUT.drag) { const D = CUT.drag, C = CUT.crop; CUT.drag = null; // nur angetippt oder zu klein: Rahmen bleibt wie vorher
+    if (D.h === "new" && (C.x1 - C.x0 < 24 / (CUT.fit * CUT.zoom) || C.y1 - C.y0 < 24 / (CUT.fit * CUT.zoom))) { CUT.crop = D.c; CUT.hist.pop(); undoState(); CUT.dirty = true; } return; }
   if (!CUT.drawing) return; CUT.drawing = false; CUT.last = null;
   if (CUT.tool !== "lasso") return;
   const P = CUT.path; CUT.path = null;
@@ -2738,7 +2777,7 @@ cutC.addEventListener("pointerleave", () => { CUT.hover = null; });
   snapshot();
   const mg = CUT.mask.getContext("2d"); mg.clearRect(0, 0, CUT.mask.width, CUT.mask.height);
   mg.fillStyle = "#fff"; mg.beginPath(); trace(mg, P); mg.closePath(); mg.fill();
-  CUT.hasMask = true; CUT.dirty = true; $("#cutHint").textContent = "Feinschliff: Radierer, Pinsel, zoomen"; lookThumbs();
+  CUT.hasMask = true; CUT.dirty = true; $("#cutHint").textContent = "Rest mit Radieren/Zurückholen anpassen"; lookThumbs();
 }));
 cutStage.addEventListener("wheel", e => {
   e.preventDefault();
@@ -2746,29 +2785,28 @@ cutStage.addEventListener("wheel", e => {
   if (zoomy) zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? .005 : .001)), e.clientX, e.clientY);
   else if (CUT.zoom > 1) { CUT.px -= e.deltaX; CUT.py -= e.deltaY; applyCut(); }
 }, { passive: false });
-function setBg(on) { CUT.bg = on; CUT.dirty = true; CUT.parts = null; $("#cut").classList.toggle("no-bg", on && CUT.opaque); $("#cutBg").setAttribute("aria-checked", on); }
+function setBg(on) { CUT.bg = on; CUT.dirty = true; CUT.parts = null; $("#cut").classList.toggle("no-bg", on && CUT.opaque && CUT.step === 2); $("#cutBg").setAttribute("aria-checked", on); }
 $("#cutBg").onclick = () => { setBg(!CUT.bg); lookThumbs(); };
 $("#cutCancel").onclick = () => CUT.step > CUT.minStep ? cutStep(CUT.step - 1) : closeCut();
 $("#cutBack").onclick = $("#cutCancel").onclick; $("#cutClose").onclick = closeCut;
-$("#cutOk").onclick = () => CUT.step < 3 ? cutStep(CUT.step + 1) : cutFinish();
-// Schritt 1: Vorher/Nachher (Nachher = Hintergrund weg)
-document.querySelectorAll("#cutBA button").forEach(b => b.onclick = () => { const after = b.dataset.ba === "1";
-  document.querySelectorAll("#cutBA button").forEach(x => x.setAttribute("aria-pressed", x === b)); setBg(after); });
+$("#cutOk").onclick = () => CUT.step < 2 ? cutStep(2) : cutFinish();
 // ---------- Upload in Schritten ----------
-const CUT_TITLES = { 1: "Freistellen", 2: "Feinschliff", 3: "Stil" };
+// Zwei Schritte: 1 Motiv wählen (Zuschneiden, Lasso, Radieren, Zurückholen) am Originalbild, 2 Bearbeiten (Hintergrund, Regler)
+const CUT_TITLES = { 1: "Motiv wählen", 2: "Bearbeiten" };
 function cutStep(n) {
-  CUT.step = n; $("#cut").dataset.step = n; $("#cutTitle").textContent = CUT_TITLES[n];
-  [...$("#cutSteps").children].forEach((i, k) => { i.className = k + 1 === n ? "on" : k + 1 < n ? "done" : ""; i.hidden = k + 1 < CUT.minStep; });
-  $("#cutCancel").textContent = n > CUT.minStep ? "Zurück" : "Abbrechen"; $("#cutBack").style.visibility = n > CUT.minStep ? "visible" : "hidden";
-  $("#cutOk").textContent = n < 3 ? "Weiter" : CUT.okLabel;
-  if (n === 1) { // Hintergrund automatisch entfernen; das Rechnen dauert kurz, darum erst Hinweis zeigen
-    document.querySelectorAll("#cutBA button").forEach(x => x.setAttribute("aria-pressed", x.dataset.ba === "1"));
-    if (!CUT.ink) { $("#cutBusy").hidden = false; $("#cutOk").disabled = true;
-      setTimeout(() => { inkOf(); setBg(true); $("#cutBusy").hidden = true; $("#cutOk").disabled = false; }, 60); }
-    else setBg(true);
+  if (n === 2 && cutActive() && !trim(effMask())) { status("Auswahl ist leer", "err"); return; }
+  CUT.step = n; $("#cut").dataset.step = n; $("#cutTitle").textContent = CUT_TITLES[n]; CUT.dirty = true; CUT.lookKey = "";
+  [...$("#cutSteps").children].forEach((i, k) => { i.className = k + 1 === n ? "on" : k + 1 < n ? "done" : ""; });
+  $("#cutCancel").textContent = n > 1 ? "Zurück" : "Abbrechen"; $("#cutBack").style.visibility = n > 1 ? "visible" : "hidden";
+  $("#cutOk").textContent = n < 2 ? "Weiter" : CUT.okLabel;
+  if (n === 1) { setBg(CUT.bg); setTool(CUT.tool in HINT ? CUT.tool : "crop"); }
+  if (n === 2) {
+    $("#cutHint").textContent = CUT.opaque ? "Hintergrund und Stil" : "Stil anpassen";
+    if (CUT.opaque && !CUT.ink) { // Hintergrund entfernen rechnet kurz: erst Hinweis zeigen
+      $("#cutBusy").hidden = false; $("#cutOk").disabled = true;
+      setTimeout(() => { inkOf(); setBg(CUT.bg); showAdj(); $("#cutBusy").hidden = true; $("#cutOk").disabled = false; }, 60);
+    } else { setBg(CUT.bg); showAdj(); }
   }
-  if (n === 2) { if (CUT.opaque && !CUT.bg) setBg(true); setTool("tap"); }
-  if (n === 3) { $("#cutHint").textContent = "Stil wählen"; showAdj(); }
   fitCut();
 }
 // Teile zum Antippen: Tinte, die nah beieinander liegt, gilt als ein Teil (Buchstaben eines Datums, Punkte eines Kranzes)
@@ -2805,8 +2843,9 @@ function tapPart(p) {
 function cutFinish() {
   const src = source(), r = canvasOf(src.width, src.height), g = r.getContext("2d");
   g.drawImage(src, 0, 0);
-  if (CUT.hasMask) { g.globalCompositeOperation = "destination-in"; g.drawImage(CUT.mask, 0, 0); }
-  const t = trim(r), done = CUT.onDone || addMotif, meta = { src: CUT.img, mask: CUT.hasMask ? CUT.mask : null, style: CUT.style, bg: CUT.bg };
+  const M = cutActive() ? effMask() : null;
+  if (M) { g.globalCompositeOperation = "destination-in"; g.drawImage(M, 0, 0); }
+  const t = trim(r), done = CUT.onDone || addMotif, meta = { src: CUT.img, mask: M ? (() => { const m = canvasOf(M.width, M.height); m.getContext("2d").drawImage(M, 0, 0); return m; })() : null, style: CUT.style, bg: CUT.bg };
   CUT.onDone = null; closeCut();
   if (!t) return status("Auswahl ist leer", "err");
   done(t, meta);
@@ -3803,7 +3842,7 @@ document.addEventListener("keydown", e => {
     if (e.key === "Escape") closeCut();
     else if (mod && e.key.toLowerCase() === "z") { e.preventDefault(); undo(); }
     else if (e.key === "Enter") $("#cutOk").click();
-    else if (!mod && "leb".includes(e.key.toLowerCase())) setTool({ l: "lasso", e: "erase", b: "paint" }[e.key.toLowerCase()]);
+    else if (!mod && CUT.step === 1 && "cleb".includes(e.key.toLowerCase())) setTool({ c: "crop", l: "lasso", e: "erase", b: "paint" }[e.key.toLowerCase()]);
     else if (e.key === "0") fitCut();
     return;
   }
