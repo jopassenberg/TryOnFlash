@@ -15,8 +15,8 @@
     "SUPABASE_URL": "https://ykxrxwprmeeohctyncnf.supabase.co",
     "ORIGIN": "https://admin.stencit.com",
     // Cloudflare Access: Team-Domain und „Application Audience (AUD) Tag“ (beides nicht geheim)
-    "ACCESS_TEAM": "",
-    "ACCESS_AUD": "",
+    "ACCESS_TEAM": "stencit",
+    "ACCESS_AUD": "2a164499b81364a0aa2a56e3aeb003e440ac0e2bf27fae038ce664ea9cd16671",
     // erlaubte Admins, durch Komma getrennt
     "ADMIN_EMAILS": "studio@stencit.com"
   }
