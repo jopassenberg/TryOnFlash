@@ -6,6 +6,7 @@
 //   /api/share/:id/preview  optional chat preview (title, text, image) – NOT encrypted, the artist opts in (POST)
 //   /f/:id           the page a client opens (public/share.html); the key sits in the URL fragment
 //   /f/:id/og.jpg    the preview image for chat apps (iMessage, WhatsApp …)
+//   /auth/google     Rückkehr der Google-Anmeldung per Weiterleitung (iPhone; dort hängt Googles Popup)
 //   /api/t           Besucherzahlen ohne Cookies (src/stats.js)
 //   /api/pay/*       Credits kaufen über Stripe (src/pay.js)
 import { track } from "./stats.js";
@@ -20,6 +21,7 @@ export default {
       return Response.redirect("https://stencit.com" + url.pathname + url.search + url.hash, 301);
     if (url.pathname.startsWith("/hf/")) return modelFile(url, ctx);
     if (url.pathname.startsWith("/mp/")) return mediapipeFile(url, ctx);
+    if (url.pathname === "/auth/google") return googleReturn(req, url);
     if (url.pathname === "/api/t") return track(req, env, ctx, url);
     if (url.pathname.startsWith("/api/pay/")) return pay(req, env, url);
     if (url.pathname === "/api/share" || url.pathname.startsWith("/api/share/")) return share(req, env, url);
@@ -75,6 +77,22 @@ async function mediapipeFile(url, ctx) {
   const path = url.pathname.slice("/mp/".length);
   if (!MP_FILES.has(path)) return json({ error: "not_allowed" }, 404);
   return mirror(url, `https://storage.googleapis.com/mediapipe-models/${path}`, ctx);
+}
+
+// ---------- Google-Anmeldung per Weiterleitung ----------
+// Google schickt das ID-Token per POST hierher (ux_mode "redirect"). Wir prüfen nur die Form und, wenn vorhanden, das
+// doppelte CSRF-Token (Cookie = Feld); die eigentliche Prüfung (Signatur, Client-ID, Nonce aus diesem Tab) macht
+// Supabase in signInWithIdToken. Das Token wandert per sessionStorage in die App, nie in eine URL oder ein Log.
+async function googleReturn(req, url) {
+  const fail = Response.redirect(url.origin + "/?login=failed", 303);
+  if (req.method !== "POST") return Response.redirect(url.origin + "/", 303);
+  const f = await req.formData().catch(() => null); if (!f) return fail;
+  const cred = String(f.get("credential") || ""), csrf = String(f.get("g_csrf_token") || "");
+  const cookie = (req.headers.get("cookie") || "").match(/(?:^|;\s*)g_csrf_token=([^;]+)/)?.[1] || "";
+  if (!/^[\w-]+\.[\w-]+\.[\w-]+$/.test(cred) || cred.length > 4096) return fail;
+  if (cookie && csrf && cookie !== csrf) return fail;
+  const html = `<!doctype html><meta charset="utf-8"><title>Stencit</title><script>try{sessionStorage.setItem("stencit-gcred",${JSON.stringify(cred)})}catch(e){}location.replace("/")</script>`;
+  return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8", ...PRIVATE } });
 }
 
 // ---------- Flash-Links ----------

@@ -4898,14 +4898,25 @@ const GOOGLE_CLIENT_ID = "423217379541-9nmas7lsbt4d5fc44te6sq1hao2ka0ur.apps.goo
 const loadScript = src => new Promise((res, rej) => { if (document.querySelector(`script[src="${src}"]`)) return res();
   document.head.append(Object.assign(document.createElement("script"), { src, async: true, onload: res, onerror: rej })); });
 const G_LOGO = `<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>`;
+const IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+async function googleSignIn(credential, raw) {
+  const c = await sb(); const { error } = c ? await c.auth.signInWithIdToken({ provider: "google", token: credential, nonce: raw }) : { error: new Error("offline") };
+  if (error) { console.warn("google", error); status("Google-Anmeldung hat nicht geklappt", "err"); return false; }
+  return true;
+}
 async function googleButton(el) {
   if (!GOOGLE_CLIENT_ID || !el) return;
   try { await loadScript("https://accounts.google.com/gsi/client"); } catch { return; }
   const raw = b64url(crypto.getRandomValues(new Uint8Array(16)));
   const hashed = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw)))].map(b => b.toString(16).padStart(2, "0")).join("");
-  google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, nonce: hashed, ux_mode: "popup", callback: async ({ credential }) => {
-    const c = await sb(); const { error } = c ? await c.auth.signInWithIdToken({ provider: "google", token: credential, nonce: raw }) : { error: new Error("offline") };
-    if (error) { console.warn("google", error); status("Google-Anmeldung hat nicht geklappt", "err"); } else closeSheet($("#acctSheet"));
+  // iPhone/iPad: Googles Popup kommt in Safari nach der Kontowahl oft nicht zurück (weißes Fenster). Dort leitet die
+  // Seite ganz zu Google weiter; Google schickt das Token an /auth/google (src/worker.js), das legt es kurz in den
+  // sessionStorage, und googleReturn() meldet beim Neuladen an. Der Nonce bindet das Token an diesen Tab.
+  if (IOS) {
+    try { sessionStorage.setItem("stencit-gnonce", raw); } catch {}
+    google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, nonce: hashed, ux_mode: "redirect", login_uri: location.origin + "/auth/google" });
+  } else google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, nonce: hashed, ux_mode: "popup", callback: async ({ credential }) => {
+    if (await googleSignIn(credential, raw)) closeSheet($("#acctSheet"));
   } });
   el.hidden = false; $("#acctOr") && ($("#acctOr").hidden = false);
   const over = el.querySelector(".g-over"), W = el.clientWidth || 320, gw = Math.min(400, W);
@@ -4917,6 +4928,14 @@ async function googleButton(el) {
 }
 let sbP = null;
 const sb = () => (sbP ||= import(SUPABASE).then(m => m.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } })).catch(e => (console.warn("supabase", e), null)));
+// Rückkehr von Google (nur iPhone/iPad, Weiterleitung statt Popup): Token einmal verwenden und sofort löschen
+(function googleReturn() {
+  let cred = "", raw = "";
+  try { cred = sessionStorage.getItem("stencit-gcred") || ""; raw = sessionStorage.getItem("stencit-gnonce") || "";
+    sessionStorage.removeItem("stencit-gcred"); sessionStorage.removeItem("stencit-gnonce"); } catch {}
+  if (/[?&]login=failed/.test(location.search)) { history.replaceState(null, "", location.pathname); setTimeout(() => status("Google-Anmeldung hat nicht geklappt", "err"), 300); }
+  if (cred) googleSignIn(cred, raw);
+})();
 async function acctInit() {
   const c = await sb(); if (!c) return;
   const { data } = await c.auth.getSession(); await setUser(data.session?.user || null);
