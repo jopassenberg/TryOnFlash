@@ -1697,20 +1697,23 @@ async function getSegmenter() {
 
 // MediaPipe im Worker (public/vision-worker.js); klappt das nicht, wie früher im Hauptthread
 let visionWorker = null, useVision = typeof Worker !== "undefined";
-function visionCall(msg, transfer = []) {
+// Zeitlimit (ms): Hängt das Laden eines Modells, wartet der Scan nicht endlos, der Worker wird beendet.
+const SLOW = "Modell lädt zu langsam, bitte noch mal versuchen";
+function visionCall(msg, transfer = [], limit = 0) {
   return new Promise((res, rej) => {
     visionWorker ||= new Worker("/vision-worker.js");
-    const w = visionWorker, done = () => { w.removeEventListener("message", on); w.removeEventListener("error", er); };
+    const w = visionWorker, done = () => { clearTimeout(t); w.removeEventListener("message", on); w.removeEventListener("error", er); };
     const on = e => { done(); e.data.type === "error" ? rej(new Error(e.data.message)) : res(e.data); };
     const er = e => { done(); rej(new Error(e.message || "worker")); };
+    const t = limit ? setTimeout(() => { done(); w.terminate(); if (visionWorker === w) visionWorker = null; rej(new Error(SLOW)); }, limit) : 0;
     w.addEventListener("message", on); w.addEventListener("error", er); w.postMessage(msg, transfer);
   });
 }
 const pixels = c => { const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; return { buf: d.buffer, w: c.width, h: c.height }; };
 async function segment() { // → { masks: { skin, cloth }, cw, ch } oder null
   if (useVision) {
-    try { const p = pixels(S.proc); return await visionCall({ type: "seg", ...p, model: SEG_MODEL, classes: { skin: SKIN_CLASS, face: FACE_CLASS, cloth: CLOTHES_CLASS, hair: HAIR_CLASS, other: OTHER_CLASS }, free: MOBILE }, [p.buf]); }
-    catch (e) { console.warn("vision worker", e); useVision = false; visionWorker?.terminate(); visionWorker = null; }
+    try { const p = pixels(S.proc); return await visionCall({ type: "seg", ...p, model: SEG_MODEL, classes: { skin: SKIN_CLASS, face: FACE_CLASS, cloth: CLOTHES_CLASS, hair: HAIR_CLASS, other: OTHER_CLASS }, free: MOBILE }, [p.buf], 90000); }
+    catch (e) { if (e.message === SLOW) throw e; console.warn("vision worker", e); useVision = false; visionWorker?.terminate(); visionWorker = null; }
   }
   const sg = await getSegmenter().catch(e => (console.warn("segmenter", e), null)); if (!sg) return null;
   const r = segMasks(sg); if (MOBILE) { segmenter.close(); segmenter = null; } return r;
@@ -1742,7 +1745,7 @@ async function analyse() {
     // Haut zuerst (dauert unter einer Sekunde): Ist kaum Haut im Bild, gleich fragen statt erst nach dem ganzen Scan
     S.pw = S.geo.width; S.ph = S.geo.height;
     await say("Sucht die Hautfläche …"); mark("Haut-Modell"); stage = "Haut erkennen";
-    const sm = await segment().catch(e => (console.warn("segment", e), null)); S.seg = sm; S.skin = sm ? skinMask(sm) : null;
+    const sm = await segment().catch(e => { if (e.message === SLOW) throw e; console.warn("segment", e); return null; }); S.seg = sm; S.skin = sm ? skinMask(sm) : null;
     if (!S.skin || coverage(S.skin) < 0.03) {
       const go = await lowSkinAsk(); live();
       if (!go) { scanStop(); ss.set("stencit-busy", null); backToStart(); return; }

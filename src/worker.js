@@ -18,8 +18,8 @@ export default {
     // Nur https://stencit.com ist bei Google als Ursprung erlaubt: workers.dev, www und http dorthin umleiten
     if (url.hostname === "tryonflash.jopassenberg.workers.dev" || url.hostname === "www.stencit.com" || (url.hostname === "stencit.com" && url.protocol === "http:"))
       return Response.redirect("https://stencit.com" + url.pathname + url.search + url.hash, 301);
-    if (url.pathname.startsWith("/hf/")) return modelFile(url);
-    if (url.pathname.startsWith("/mp/")) return mediapipeFile(url);
+    if (url.pathname.startsWith("/hf/")) return modelFile(url, ctx);
+    if (url.pathname.startsWith("/mp/")) return mediapipeFile(url, ctx);
     if (url.pathname === "/api/t") return track(req, env, ctx, url);
     if (url.pathname.startsWith("/api/pay/")) return pay(req, env, url);
     if (url.pathname === "/api/share" || url.pathname.startsWith("/api/share/")) return share(req, env, url);
@@ -43,13 +43,26 @@ export default {
 // domain, which Safari can refuse ("Load failed"); fetching here and streaming it back avoids that.
 // Only this one model may pass, so the route is not an open proxy. Cloudflare caches the files.
 const MODEL_PREFIX = "onnx-community/depth-anything-v2-small/resolve/";
-async function modelFile(url) {
+async function modelFile(url, ctx) {
   const path = url.pathname.slice("/hf/".length);
   if (!path.startsWith(MODEL_PREFIX) || path.includes("..")) return json({ error: "not_allowed" }, 404);
-  const r = await fetch(`https://huggingface.co/${path}`, { redirect: "follow", cf: { cacheEverything: true, cacheTtl: 2592000 } });
+  return mirror(url, `https://huggingface.co/${path}`, ctx);
+}
+
+// Modelle aus dem Cloudflare-Cache am Rand ausliefern. Durchgereicht kamen sie nur mit 60–85 KB/s an (Haut-Modell
+// 16 MB = mehrere Minuten, der Scan stand bei „Sucht die Hautfläche …“). Jetzt: Treffer im Cache → sofort; sonst
+// einmal holen, gleichzeitig an den Nutzer streamen und in den Cache legen (ctx.waitUntil), danach kommt es schnell.
+async function mirror(url, src, ctx) {
+  const cache = caches.default, key = new Request(url.origin + url.pathname); // Schlüssel auf unserer Domain, ohne Query
+  const hit = await cache.match(key);
+  if (hit) return hit;
+  const r = await fetch(src, { redirect: "follow", cf: { cacheEverything: true, cacheTtl: 2592000 } });
   const headers = new Headers({ "Content-Type": r.headers.get("content-type") || "application/octet-stream", "Cache-Control": "public, max-age=2592000" });
   const len = r.headers.get("content-length"); if (len) headers.set("Content-Length", len);
-  return new Response(r.body, { status: r.status, headers });
+  if (!r.ok || !r.body) return new Response(r.body, { status: r.status, headers: { "Cache-Control": "no-store" } });
+  const [a, b] = r.body.tee();
+  ctx.waitUntil(cache.put(key, new Response(b, { headers })).catch(e => console.warn("model cache", e)));
+  return new Response(a, { headers });
 }
 
 // Same idea for the three MediaPipe models; only these exact files may pass.
@@ -58,13 +71,10 @@ const MP_FILES = new Set([
   "hand_landmarker/hand_landmarker/float16/latest/hand_landmarker.task",
   "pose_landmarker/pose_landmarker_lite/float16/latest/pose_landmarker_lite.task",
 ]);
-async function mediapipeFile(url) {
+async function mediapipeFile(url, ctx) {
   const path = url.pathname.slice("/mp/".length);
   if (!MP_FILES.has(path)) return json({ error: "not_allowed" }, 404);
-  const r = await fetch(`https://storage.googleapis.com/mediapipe-models/${path}`, { cf: { cacheEverything: true, cacheTtl: 2592000 } });
-  const headers = new Headers({ "Content-Type": r.headers.get("content-type") || "application/octet-stream", "Cache-Control": "public, max-age=2592000" });
-  const len = r.headers.get("content-length"); if (len) headers.set("Content-Length", len);
-  return new Response(r.body, { status: r.status, headers });
+  return mirror(url, `https://storage.googleapis.com/mediapipe-models/${path}`, ctx);
 }
 
 // ---------- Flash-Links ----------
