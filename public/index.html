@@ -1088,6 +1088,8 @@
   /* Leisten (Umschalter, Werkzeug- und Tab-Leisten, Regler) ganz rund wie Pillen, ebenso die Knöpfe darin */
   .seg, .set-seg, .lsw, .sizes, .tabbar, .me-pill, .steps, .cuttools, .fl-bar, .fl-dock, .fl-view .bar .pill, .adj, .adj::before, .adj-v { border-radius: 999px; corner-shape: round; }
   .seg button, .set-seg button, .lsw button, .lsw-thumb, .sizes button, .tabbar button, .me-pill > *, .fl-dock .rb, .fl-bar .rb, .fl-view .bar .rb, .fl-bar > *, .fl-dock > *, .fl-selbtn { border-radius: 999px; corner-shape: round; }
+  /* Alle Knöpfe, Chips und einzeiligen Felder ganz rund (Pillen) – auch die, die v2 eckiger gemacht hatte */
+  .btn, .btn.lg, .btn.icon, .rb, .fl-view .bar .rb, .chip, .opt, .fl-dock .fl-all, .fl-all, .otp-to, .ft-links a, .ft-links button, .g-btn, .g-over, .sum-print, .wl-done, .info .card-go, .cut-protect, .tools .views button, .as-chip, .wl-chip, .rb .badge, .sw, .sheet input.acct-mail, .prof input, .as-name-in, .fl-name, .info .scale-edit input, .psz-in input { border-radius: 999px !important; corner-shape: round !important; }
   /* Apple-artige Ecken: Superellipse statt Kreisbogen; damit die Ecke nicht enger wirkt, wird der Radius etwas größer */
   @supports (corner-shape: superellipse(2)) { :root { --cs: superellipse(1.5); --rk: 1.3; } }
   /* Knöpfe behalten die gewohnte Rundung (Kreisbogen, Originalradius) */
@@ -2463,7 +2465,7 @@ function loadMotif(file) {
   img.src = url;
 }
 function openCut(c, opts = {}) {
-  Object.assign(CUT, { img: c, ink: null, mask: canvasOf(c.width, c.height), comp: canvasOf(c.width, c.height), hasMask: false, dirty: true,
+  Object.assign(CUT, { img: c, ink: null, inkSel: "", mask: canvasOf(c.width, c.height), comp: canvasOf(c.width, c.height), hasMask: false, dirty: true,
     opaque: isOpaque(c), hist: [], path: null, drawing: false, zoom: 1, px: 0, py: 0, ptrs: new Map(), pinch: null,
     look: "color", shade: true, lookKey: "", lookCanvas: null, paper: null, onDone: opts.onDone || null, crop: { x0: 0, y0: 0, x1: c.width, y1: c.height }, drag: null });
   setStyle("orig"); if (!opts.restore) CUT.bg = false; // neues Bild: Hintergrund bleibt, bis man „Hintergrund entfernen“ einschaltet
@@ -2525,7 +2527,13 @@ new ResizeObserver(() => { if (!$("#cut").hidden && CUT.img) fitCut(); }).observ
 
 // Woraus das Motiv besteht. Der Stil verändert nur die Tinte; ob der Hintergrund bleibt, entscheidet allein der
 // Schalter. Bleibt er, liegt die veränderte Tinte wieder auf dem Papier (seiner Farbe), statt dass der Stil ihn wegnimmt.
-const inkOf = () => CUT.opaque ? (CUT.ink ||= extract(CUT.img, null, true).canvas) : CUT.img;
+// Hintergrund wird nur im gewählten Bereich (Zuschnitt + Auswahl) gesucht: Tisch, Hand oder Wand drumherum stören nicht
+const inkOf = () => CUT.opaque ? (CUT.ink ||= extract(CUT.img, null, true, cutActive() ? effMask() : null).canvas) : CUT.img;
+function selKey() { // ändert sich, wenn Zuschnitt oder Auswahl sich ändern
+  if (!cutActive()) return "";
+  const C = CUT.crop, s = canvasOf(24, 24), g = s.getContext("2d", { willReadFrequently: true }); g.drawImage(effMask(), 0, 0, 24, 24);
+  const d = g.getImageData(0, 0, 24, 24).data; let k = `${C.x0},${C.y0},${C.x1},${C.y1}:`; for (let i = 3; i < d.length; i += 4) k += d[i] > 127 ? 1 : 0; return k;
+}
 function paperColor(img) { // Farbe des Hintergrunds: Median der Randpixel
   const k = Math.min(1, 120 / Math.max(img.width, img.height)), w = Math.max(4, Math.round(img.width * k)), h = Math.max(4, Math.round(img.height * k));
   const c = canvasOf(w, h), g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(img, 0, 0, w, h);
@@ -2812,6 +2820,7 @@ function cutStep(n) {
   if (n === 1) { setBg(CUT.bg); setTool(CUT.tool in HINT ? CUT.tool : "crop"); }
   if (n === 2) {
     $("#cutHint").textContent = CUT.opaque ? "Hintergrund und Stil" : "Stil anpassen";
+    const sk = selKey(); if (CUT.ink && CUT.inkSel !== sk) { CUT.ink = null; CUT.parts = null; } CUT.inkSel = sk;
     if (CUT.opaque && !CUT.ink) { // Hintergrund entfernen rechnet kurz: erst Hinweis zeigen
       $("#cutBusy").hidden = false; $("#cutOk").disabled = true;
       setTimeout(() => { inkOf(); setBg(CUT.bg); showAdj(); $("#cutBusy").hidden = true; $("#cutOk").disabled = false; }, 60);
@@ -2898,7 +2907,7 @@ function autoMask() {
   CUT.hasMask = true; CUT.dirty = true; return true;
 }
 // Crop to the lasso, optionally remove the background, then mask with the (anti-aliased) lasso shape
-function extract(img, P, removeBg) {
+function extract(img, P, removeBg, focus) {
   let x0 = 0, y0 = 0, x1 = img.width, y1 = img.height;
   if (P) {
     x0 = Infinity; y0 = Infinity; x1 = -Infinity; y1 = -Infinity;
@@ -2908,7 +2917,7 @@ function extract(img, P, removeBg) {
   const w = x1 - x0, h = y1 - y0, c = document.createElement("canvas"); c.width = w; c.height = h;
   const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(img, -x0, -y0);
   const id = g.getImageData(0, 0, w, h);
-  if (removeBg) inkFromBackground(c, id);
+  if (removeBg) inkFromBackground(c, id, P ? null : focus);
   if (P) {
     const mc = document.createElement("canvas"); mc.width = w; mc.height = h;
     const mg = mc.getContext("2d"); mg.fillStyle = "#fff"; mg.beginPath(); trace(mg, P, x0, y0); mg.closePath(); mg.fill();
@@ -2918,43 +2927,93 @@ function extract(img, P, removeBg) {
   g.putImageData(id, 0, 0);
   return { canvas: c, x: x0, y: y0 };
 }
-// Background = the brighter of the two brightness clusters (Otsu), averaged locally so uneven light
-// on paper or skin is followed. Each pixel is then un-mixed: how much ink (alpha) over that
-// background explains its colour, and which ink colour it is.
-// Hintergrund entfernen: Papierfarbe vom Bildrand nehmen (Median), dann nur Pixel, die farblich wirklich zu diesem
-// Papier passen, als Hintergrund-Proben zählen (in zwei Durchgängen, damit Schatten und Verläufe auf dem Papier
-// mitgehen). Jedes Pixel bekommt so viel Deckkraft, wie es sich vom Papier an seiner Stelle unterscheidet, und seine
-// Farbe wird vom Papier "entmischt". Hellgraue Schattierung, Gelb oder Pastell bleiben dadurch erhalten (vorher
-// galten alle helleren Töne als Papier und verschwanden fast ganz). Weiß auf weißem Papier ist nicht unterscheidbar.
-function inkFromBackground(c, id) {
-  const sm = scaled(c, 240), sw = sm.width, sh = sm.height, sd = sm.getContext("2d").getImageData(0, 0, sw, sh).data, n = sw * sh;
-  const px = i => [sd[i * 4] / 255, sd[i * 4 + 1] / 255, sd[i * 4 + 2] / 255], dist = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
-  const edge = []; for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) if (!x || !y || x === sw - 1 || y === sh - 1) edge.push(px(y * sw + x));
-  edge.sort((p, q) => (p[0] + p[1] + p[2]) - (q[0] + q[1] + q[2])); const paper = edge[edge.length >> 1];
-  const r = Math.max(4, Math.round(Math.max(sw, sh) * .06));
-  const estimate = isBg => { // örtliche Papierfarbe aus den Proben, wo keine sind: Papierfarbe vom Rand
-    const wt = new Float32Array(n), wr = new Float32Array(n), wg = new Float32Array(n), wb = new Float32Array(n);
-    for (let i = 0; i < n; i++) if (isBg(i)) { const p = px(i); wt[i] = 1; wr[i] = p[0]; wg[i] = p[1]; wb[i] = p[2]; }
-    const Bw = blurField(wt, sw, sh, r), Br = blurField(wr, sw, sh, r), Bg = blurField(wg, sw, sh, r), Bb = blurField(wb, sw, sh, r), bg = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) { const f = clamp(Bw[i] * 8, 0, 1), k = Bw[i] > 1e-4 ? 1 / Bw[i] : 0;
-      bg[i * 3] = Br[i] * k * f + paper[0] * (1 - f); bg[i * 3 + 1] = Bg[i] * k * f + paper[1] * (1 - f); bg[i * 3 + 2] = Bb[i] * k * f + paper[2] * (1 - f); }
-    return bg;
+// Hintergrund entfernen (v2). Der Hintergrund ist die häufigste helle Farbe im gewählten Bereich (nicht der Bildrand,
+// dort liegt oft Tisch, Hand oder Wand). Von dort wächst die Schätzung in mehreren Runden über Verläufe, Schatten und
+// Hautwölbung; wo keine Probe liegt, gilt der Wert aus der weiteren Umgebung. Die Schwelle passt sich an: Wie stark
+// der Hintergrund selbst schwankt (Papierkorn, Poren, Rötungen), wird gemessen und abgezogen. Für die Tinte zählt
+// Dunkelheit gegenüber dem Hintergrund und Farbton-Unterschied, nicht hellere Stellen (Glanz auf Haut). Zum Schluss
+// fallen kleine, schwache Flecken weg (Poren, Staub); kräftige Punkte (Dotwork) bleiben.
+function inkFromBackground(c, id, focus) {
+  const sm = scaled(c, 320), sw = sm.width, sh = sm.height, sd = sm.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, sw, sh).data, n = sw * sh;
+  let F = null; // gewählter Bereich (Zuschnitt + Auswahl) in klein
+  if (focus) { const fc = document.createElement("canvas"); fc.width = sw; fc.height = sh; const fg = fc.getContext("2d", { willReadFrequently: true }); fg.drawImage(focus, 0, 0, sw, sh);
+    const fd = fg.getImageData(0, 0, sw, sh).data; F = new Uint8Array(n); let k = 0; for (let i = 0; i < n; i++) if (fd[i * 4 + 3] > 127) { F[i] = 1; k++; } if (k < n * .02) F = null; }
+  const inF = i => !F || F[i];
+  const R = new Float32Array(n), G = new Float32Array(n), B = new Float32Array(n), L = new Float32Array(n);
+  for (let i = 0; i < n; i++) { R[i] = sd[i * 4] / 255; G[i] = sd[i * 4 + 1] / 255; B[i] = sd[i * 4 + 2] / 255; L[i] = .299 * R[i] + .587 * G[i] + .114 * B[i]; }
+  // Wie viel Tinte erklärt diese Farbe auf diesem Hintergrund? Dunkler oder anderer Farbton zählt, heller kaum
+  const inkness = (r, g, b, br, bgc, bb) => {
+    const l = .299 * r + .587 * g + .114 * b, lb = Math.max(.05, .299 * br + .587 * bgc + .114 * bb);
+    const dark = Math.max(0, 1 - l / lb); // heller als der Hintergrund (Glanz): nur der Farbton zählt, schwächer
+    if (l > lb) { const u = (r - l) - (br - lb), v = (g - l) - (bgc - lb), q = (b - l) - (bb - lb); return Math.max(dark, Math.sqrt(u * u + v * v + q * q) * .8); }
+    const u = r - br, v = g - bgc, q = b - bb; return Math.max(dark, Math.sqrt(u * u + v * v + q * q) / 1.1);
   };
-  let bg = estimate(i => dist(px(i), paper) < .16);
-  bg = estimate(i => dist(px(i), [bg[i * 3], bg[i * 3 + 1], bg[i * 3 + 2]]) < .08);
-  const { width: w, height: h, data: d } = id, fx = sw / w, fy = sh / h;
+  // 1) Hintergrundfarbe: häufigste Farbe unter den helleren Pixeln des Bereichs
+  const Ls = []; for (let i = 0; i < n; i++) if (inF(i)) Ls.push(L[i]);
+  const t = otsu(Ls), Q = 12, hist = new Map();
+  for (let i = 0; i < n; i++) if (inF(i) && L[i] >= t) { const k = ((R[i] * (Q - .001)) | 0) * Q * Q + ((G[i] * (Q - .001)) | 0) * Q + ((B[i] * (Q - .001)) | 0); hist.set(k, (hist.get(k) || 0) + 1); }
+  let best = -1, bk = 0; for (const [k, v] of hist) if (v > best) { best = v; bk = k; }
+  const paper = [0, 0, 0]; { let m = 0; for (let i = 0; i < n; i++) if (inF(i) && L[i] >= t) { const k = ((R[i] * (Q - .001)) | 0) * Q * Q + ((G[i] * (Q - .001)) | 0) * Q + ((B[i] * (Q - .001)) | 0);
+    if (k === bk) { paper[0] += R[i]; paper[1] += G[i]; paper[2] += B[i]; m++; } } paper[0] /= m; paper[1] /= m; paper[2] /= m; }
+  // 2) örtliche Hintergrundfarbe aus Proben, mehrere Maßstäbe, damit sie auch Lücken (Flächen voller Tinte) füllt
+  const r1 = Math.max(3, Math.round(Math.max(sw, sh) * .05)), r2 = r1 * 4;
+  const estimate = isBg => {
+    const wt = new Float32Array(n), wr = new Float32Array(n), wg = new Float32Array(n), wb = new Float32Array(n);
+    for (let i = 0; i < n; i++) if (isBg[i]) { wt[i] = 1; wr[i] = R[i]; wg[i] = G[i]; wb[i] = B[i]; }
+    const out = new Float32Array(n * 3), s = [r1, r2].map(r => [wt, wr, wg, wb].map(a => blurField(a, sw, sh, r)));
+    for (let i = 0; i < n; i++) {
+      const [a1, a2] = s, f1 = clamp(a1[0][i] * 6, 0, 1), f2 = clamp(a2[0][i] * 12, 0, 1);
+      for (let ch = 0; ch < 3; ch++) {
+        const far = a2[0][i] > 1e-5 ? a2[ch + 1][i] / a2[0][i] : paper[ch], wide = far * f2 + paper[ch] * (1 - f2);
+        const near = a1[0][i] > 1e-5 ? a1[ch + 1][i] / a1[0][i] : wide;
+        out[i * 3 + ch] = near * f1 + wide * (1 - f1);
+      }
+    }
+    return out;
+  };
+  let isBg = new Uint8Array(n), noise = .05, bg;
+  for (let i = 0; i < n; i++) isBg[i] = inF(i) && inkness(R[i], G[i], B[i], paper[0], paper[1], paper[2]) < .2 ? 1 : 0;
+  for (let pass = 0; pass < 4; pass++) {
+    bg = estimate(isBg);
+    const a = new Float32Array(n), al = [];
+    for (let i = 0; i < n; i++) { a[i] = inkness(R[i], G[i], B[i], bg[i * 3], bg[i * 3 + 1], bg[i * 3 + 2]); if (isBg[i]) al.push(a[i]); }
+    al.sort((p, q) => p - q); noise = al.length ? al[Math.floor(al.length * .9)] : .05;
+    const tol = clamp(noise * 2.2, .05, .2);
+    for (let i = 0; i < n; i++) isBg[i] = inF(i) && a[i] < tol ? 1 : 0;
+  }
+  const floor = clamp(noise * 1.5, .035, .3), soft = floor * .6; // darunter: Hintergrund; weicher Übergang, keine harten Kanten
+  // 3) volle Auflösung: Deckkraft und entmischte Farbe
+  const { width: w, height: h, data: d } = id, fx = sw / w, fy = sh / h, A = new Float32Array(w * h);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const sx = clamp((x + .5) * fx - .5, 0, sw - 1.001), sy = clamp((y + .5) * fy - .5, 0, sh - 1.001), x0 = sx | 0, y0 = sy | 0, ax = sx - x0, ay = sy - y0;
     const i00 = (y0 * sw + x0) * 3, i10 = i00 + 3, i01 = i00 + sw * 3, i11 = i01 + 3, o = (y * w + x) * 4;
-    const b = [0, 1, 2].map(ch => (bg[i00 + ch] * (1 - ax) + bg[i10 + ch] * ax) * (1 - ay) + (bg[i01 + ch] * (1 - ax) + bg[i11 + ch] * ax) * ay);
-    const R = d[o] / 255, G = d[o + 1] / 255, B = d[o + 2] / 255, L = .299 * R + .587 * G + .114 * B, lb = Math.max(.05, .299 * b[0] + .587 * b[1] + .114 * b[2]);
-    const a0 = clamp(Math.max(1 - L / lb, Math.hypot(R - b[0], G - b[1], B - b[2]) / 1.1), 0, 1);
-    const a = clamp((a0 - .045) / .955, 0, 1); // nur Papier-Rauschen weg, sonst Deckkraft wie im Bild
-    if (a <= 0) { d[o + 3] = 0; continue; }
+    const b0 = (bg[i00] * (1 - ax) + bg[i10] * ax) * (1 - ay) + (bg[i01] * (1 - ax) + bg[i11] * ax) * ay;
+    const b1 = (bg[i00 + 1] * (1 - ax) + bg[i10 + 1] * ax) * (1 - ay) + (bg[i01 + 1] * (1 - ax) + bg[i11 + 1] * ax) * ay;
+    const b2 = (bg[i00 + 2] * (1 - ax) + bg[i10 + 2] * ax) * (1 - ay) + (bg[i01 + 2] * (1 - ax) + bg[i11 + 2] * ax) * ay;
+    const r = d[o] / 255, g = d[o + 1] / 255, b = d[o + 2] / 255, a0 = clamp(inkness(r, g, b, b0, b1, b2), 0, 1);
+    const t = clamp((a0 - floor + soft) / (2 * soft), 0, 1), al = t * t * (3 - 2 * t) * clamp((a0 - floor * .5) / (1 - floor * .5), 0, 1); // sanft ab der Schwelle
+    A[y * w + x] = a0;
+    if (al <= 0) { d[o + 3] = 0; continue; }
     const k = 1 / Math.max(a0, .1);
-    d[o] = clamp((R - (1 - a0) * b[0]) * k, 0, 1) * 255; d[o + 1] = clamp((G - (1 - a0) * b[1]) * k, 0, 1) * 255; d[o + 2] = clamp((B - (1 - a0) * b[2]) * k, 0, 1) * 255;
-    d[o + 3] = d[o + 3] * a;
+    d[o] = clamp((r - (1 - a0) * b0) * k, 0, 1) * 255; d[o + 1] = clamp((g - (1 - a0) * b1) * k, 0, 1) * 255; d[o + 2] = clamp((b - (1 - a0) * b2) * k, 0, 1) * 255;
+    d[o + 3] = d[o + 3] * al;
   }
+  // 4) kleine schwache Flecken weg (Poren, Staub, Papierkorn), kräftige kleine Punkte bleiben
+  const N = w * h, seen = new Uint8Array(N), minA = Math.max(4, N * 4e-5), big = minA * 6, stack = new Int32Array(N), comp = new Int32Array(big);
+  for (let s0 = 0; s0 < N; s0++) {
+    if (seen[s0] || d[s0 * 4 + 3] < 8) continue;
+    let sp = 0, cn = 0, peak = 0; seen[s0] = 1; stack[sp++] = s0;
+    while (sp) {
+      const p = stack[--sp]; if (cn < big) comp[cn] = p; cn++; if (A[p] > peak) peak = A[p];
+      const px = p % w;
+      if (px > 0 && !seen[p - 1] && d[(p - 1) * 4 + 3] >= 8) { seen[p - 1] = 1; stack[sp++] = p - 1; }
+      if (px < w - 1 && !seen[p + 1] && d[(p + 1) * 4 + 3] >= 8) { seen[p + 1] = 1; stack[sp++] = p + 1; }
+      if (p >= w && !seen[p - w] && d[(p - w) * 4 + 3] >= 8) { seen[p - w] = 1; stack[sp++] = p - w; }
+      if (p < N - w && !seen[p + w] && d[(p + w) * 4 + 3] >= 8) { seen[p + w] = 1; stack[sp++] = p + w; }
+    }
+    if (cn < big && (cn < minA ? peak < floor * 4 + .15 : peak < floor * 2.5 + .06)) for (let k = 0; k < cn; k++) d[comp[k] * 4 + 3] = 0;
+  }
+  return { noise, floor, paper };
 }
 function otsu(v) {
   const bins = 64, hist = new Float64Array(bins); for (const x of v) hist[Math.min(bins - 1, (clamp(x, 0, 1) * bins) | 0)]++;
